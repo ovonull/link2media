@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Link2Media 后台</title>
+<style>
+  :root { --primary: #3b6ef5; --line: #e5e8ef; --text: #1f2430; --muted: #6b7280; --bg: #f5f7fb; --card: #ffffff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif; }
+  .top { background: #fff; border-bottom: 1px solid var(--line); padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; }
+  .top h1 { font-size: 17px; font-weight: 600; margin: 0; }
+  .top a { color: var(--muted); text-decoration: none; font-size: 13px; }
+  .wrap { max-width: 960px; margin: 24px auto; padding: 0 20px 40px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px 22px; margin-bottom: 18px; }
+  .card h2 { font-size: 14px; font-weight: 600; margin: 0 0 14px; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+  input[type=text], input[type=number], input[type=password] { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 14px; background: #fff; color: var(--text); outline: none; }
+  input:focus { border-color: var(--primary); }
+  .checks { display: flex; flex-wrap: wrap; gap: 10px 18px; }
+  .check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .row input { flex: 1; }
+  .actions { display: flex; gap: 10px; align-items: center; margin-top: 18px; }
+  button { border: 0; border-radius: 8px; padding: 8px 16px; font-size: 14px; cursor: pointer; background: var(--primary); color: #fff; }
+  button.ghost { background: #eef2ff; color: var(--primary); }
+  button.plain { background: #f1f2f5; color: var(--text); }
+  button:disabled { opacity: .6; cursor: default; }
+  .status { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; font-size: 13px; }
+  .status div { background: #f8f9fc; border-radius: 8px; padding: 10px 12px; }
+  .status span { display: block; color: var(--muted); font-size: 12px; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .toast { position: fixed; right: 24px; bottom: 24px; background: #1f2430; color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 13px; display: none; }
+  .login { max-width: 380px; margin: 80px auto; }
+  .hide { display: none; }
+  @media (max-width: 640px) { .grid, .status { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Link2Media 后台</h1>
+  <a href="/">返回解析页</a>
+</div>
+
+<div id="loginCard" class="card login">
+  <h2>登录</h2>
+  <div class="field">
+    <label for="password">管理密码</label>
+    <input id="password" type="password" autocomplete="current-password">
+  </div>
+  <div class="actions"><button id="loginBtn">登录</button></div>
+  <div id="loginHint" class="hint"></div>
+</div>
+
+<div id="main" class="wrap hide">
+  <div class="card">
+    <h2>运行状态</h2>
+    <div class="status" id="statusBox"></div>
+    <div class="actions"><button id="refreshBtn" class="plain">刷新</button><button id="logoutBtn" class="plain">退出登录</button></div>
+  </div>
+
+  <div class="card">
+    <h2>平台开关</h2>
+    <div class="checks" id="platforms"></div>
+    <div class="hint">关闭的平台不会再接受解析请求。</div>
+  </div>
+
+  <div class="card">
+    <h2>限额与超时</h2>
+    <div class="grid">
+      <div class="field"><label>单文件上限（MB，0 不限）</label><input id="MAX_SIZE_MB" type="number"></div>
+      <div class="field"><label>时长上限（秒，0 不限）</label><input id="MAX_DURATION_SEC" type="number"></div>
+      <div class="field"><label>清晰度上限（P，0 不限）</label><input id="MAX_HEIGHT" type="number"></div>
+      <div class="field"><label>图集最多（张，0 不限）</label><input id="MAX_IMAGES" type="number"></div>
+      <div class="field"><label>请求超时（秒）</label><input id="REQUEST_TIMEOUT" type="number"></div>
+      <div class="field"><label>下载链接有效期（秒）</label><input id="SIGN_TTL" type="number"></div>
+    </div>
+    <div class="checks" style="margin-top:14px">
+      <label class="check"><input id="DOWNLOAD_ENABLED" type="checkbox"> 允许下载</label>
+      <label class="check"><input id="TRUST_SYSTEM_PROXY" type="checkbox"> 继承系统代理</label>
+      <label class="check"><input id="INSECURE_TLS" type="checkbox"> 跳过证书校验</label>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>出网与密钥</h2>
+    <div class="field"><label>代理地址（留空直连）</label><input id="PROXY" type="text" placeholder="http://127.0.0.1:7890 或 socks5://..."></div>
+    <div class="hint" style="margin-bottom:14px">改代理或证书校验会重建出网客户端，立即生效。</div>
+    <div class="field"><label>下载签名密钥</label>
+      <div class="row"><input id="SIGN_SECRET" type="password" placeholder="已设置，留空保持不变"><button id="regenBtn" class="plain">重新生成</button></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>登录态 Cookie</h2>
+    <div class="grid" id="cookieFields"></div>
+    <div class="hint">留空表示保持不变。勾选清空会删除已保存的 Cookie。</div>
+  </div>
+
+  <div class="card">
+    <div class="actions" style="margin-top:0">
+      <button id="saveBtn">保存并生效</button>
+      <span class="hint" id="saveHint">保存后写入 data/admin-config.json，重启也会保留。</span>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const COOKIES = [
+  ['BILIBILI_COOKIE', '哔哩哔哩', 'has_bilibili_cookie'],
+  ['DOUYIN_COOKIE', '抖音', 'has_douyin_cookie'],
+  ['XHS_COOKIE', '小红书', 'has_xhs_cookie'],
+  ['WEIBO_COOKIE', '微博', 'has_weibo_cookie'],
+  ['ZHIHU_COOKIE', '知乎', 'has_zhihu_cookie'],
+];
+const NUMBER_FIELDS = ['MAX_SIZE_MB','MAX_DURATION_SEC','MAX_HEIGHT','MAX_IMAGES','REQUEST_TIMEOUT','SIGN_TTL'];
+const BOOL_FIELDS = ['DOWNLOAD_ENABLED','TRUST_SYSTEM_PROXY','INSECURE_TLS'];
+
+let dialog = null;
+let platformList = [];
+
+function toast(message) {
+  const box = document.getElementById('toast');
+  box.textContent = message;
+  box.style.display = 'block';
+  clearTimeout(dialog);
+  dialog = setTimeout(() => { box.style.display = 'none'; }, 2200);
+}
+
+async function request(url, options = {}) {
+  const response = await fetch(url, options);
+  const payload = await response.json();
+  if (response.status === 401) {
+    showLogin('登录已过期，请重新登录');
+    throw new Error('unauthorized');
+  }
+  return { response, payload };
+}
+
+function showLogin(message = '') {
+  document.getElementById('loginCard').classList.remove('hide');
+  document.getElementById('main').classList.add('hide');
+  document.getElementById('loginHint').textContent = message;
+}
+
+async function login() {
+  const password = document.getElementById('password').value;
+  try {
+    const { response, payload } = await request('/api/admin/login', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ password }),
+    });
+    if (!payload.success) {
+      document.getElementById('loginHint').textContent = payload.message || '登录失败';
+      return;
+    }
+    document.getElementById('loginCard').classList.add('hide');
+    document.getElementById('main').classList.remove('hide');
+    await loadAll();
+  } catch (error) {
+    if (error.message !== 'unauthorized') toast('登录失败，检查服务是否正常');
+  }
+}
+
+async function loadAll() {
+  await loadPlatforms();
+  await loadConfig();
+  await loadStatus();
+}
+
+async function loadPlatforms() {
+  const { payload } = await request('/api/config');
+  platformList = payload.data.platforms || [];
+  document.getElementById('platforms').innerHTML = '';
+  platformList.forEach(item => {
+    const label = document.createElement('label');
+    label.className = 'check';
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.dataset.platform = item.key;
+    label.appendChild(box);
+    label.appendChild(document.createTextNode(' ' + item.name));
+    document.getElementById('platforms').appendChild(label);
+  });
+}
+
+async function loadConfig() {
+  const { payload } = await request('/api/admin/config');
+  const values = payload.data.values || {};
+  const flags = payload.data.flags || {};
+  NUMBER_FIELDS.forEach(key => { document.getElementById(key).value = values[key] ?? ''; });
+  BOOL_FIELDS.forEach(key => { document.getElementById(key).checked = values[key] === 'true'; });
+  document.getElementById('PROXY').value = values.PROXY || '';
+  document.getElementById('SIGN_SECRET').value = '';
+  document.getElementById('SIGN_SECRET').placeholder = flags.has_sign_secret ? '已设置，留空保持不变' : '留空则启动时随机生成';
+  const enabled = new Set((values.PLATFORMS || '').split(',').filter(Boolean));
+  document.querySelectorAll('[data-platform]').forEach(box => {
+    box.checked = enabled.has(box.dataset.platform);
+  });
+  document.getElementById('cookieFields').innerHTML = '';
+  COOKIES.forEach(([key, name, flag]) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'field';
+    const label = document.createElement('label');
+    label.textContent = name + (flags[flag] ? '（已设置）' : '');
+    const input = document.createElement('input');
+    input.type = 'password';
+    input.id = key;
+    input.placeholder = flags[flag] ? '留空保持不变' : '未设置';
+    const clear = document.createElement('label');
+    clear.className = 'check';
+    clear.style.marginTop = '5px';
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.id = 'clear_' + key;
+    clear.appendChild(box);
+    clear.appendChild(document.createTextNode(' 清空'));
+    wrap.appendChild(label);
+    wrap.appendChild(input);
+    wrap.appendChild(clear);
+    document.getElementById('cookieFields').appendChild(wrap);
+  });
+}
+
+async function loadStatus() {
+  const { payload } = await request('/api/admin/status');
+  const data = payload.data;
+  const items = [
+    ['运行时间', formatUptime(data.uptime_sec)],
+    ['累计请求', String(data.requests)],
+    ['协程数', String(data.goroutines)],
+    ['Go 版本', data.go_version],
+    ['yt-dlp', data.yt_dlp_bin],
+    ['启用平台', String(data.platforms_on)],
+  ];
+  document.getElementById('statusBox').innerHTML = items.map(([label, value]) =>
+    '<div><span>' + label + '</span>' + escapeHtml(value) + '</div>').join('');
+}
+
+function formatUptime(seconds) {
+  if (seconds < 60) return seconds + ' 秒';
+  if (seconds < 3600) return Math.floor(seconds / 60) + ' 分钟';
+  return Math.floor(seconds / 3600) + ' 小时 ' + Math.floor(seconds % 3600 / 60) + ' 分';
+}
+
+async function save() {
+  const values = {};
+  NUMBER_FIELDS.forEach(key => { values[key] = document.getElementById(key).value; });
+  BOOL_FIELDS.forEach(key => { values[key] = document.getElementById(key).checked ? 'true' : 'false'; });
+  values.PROXY = document.getElementById('PROXY').value;
+  values.SIGN_SECRET = document.getElementById('SIGN_SECRET').value;
+  values.PLATFORMS = Array.from(document.querySelectorAll('[data-platform]'))
+    .filter(box => box.checked).map(box => box.dataset.platform).join(',');
+  const clear = {};
+  COOKIES.forEach(([key]) => {
+    values[key] = document.getElementById(key).value;
+    clear[key] = document.getElementById('clear_' + key).checked;
+  });
+  try {
+    const { payload } = await request('/api/admin/config', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ values, clear }),
+    });
+    if (!payload.success) { toast(payload.message || '保存失败'); return; }
+    toast('已保存并生效');
+    await loadAll();
+  } catch (error) {
+    if (error.message !== 'unauthorized') toast('保存失败');
+  }
+}
+
+async function logout() {
+  await request('/api/admin/logout', { method: 'POST' });
+  showLogin('已退出登录');
+}
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+document.getElementById('loginBtn').addEventListener('click', login);
+document.getElementById('password').addEventListener('keydown', event => {
+  if (event.key === 'Enter') login();
+});
+document.getElementById('saveBtn').addEventListener('click', save);
+document.getElementById('refreshBtn').addEventListener('click', loadAll);
+document.getElementById('logoutBtn').addEventListener('click', logout);
+document.getElementById('regenBtn').addEventListener('click', () => {
+  document.getElementById('SIGN_SECRET').value = '__generate__';
+  toast('保存后会生成新密钥');
+});
+
+(async () => {
+  try {
+    const { response } = await request('/api/admin/config');
+    if (response.ok) {
+      document.getElementById('loginCard').classList.add('hide');
+      document.getElementById('main').classList.remove('hide');
+      await loadAll();
+    }
+  } catch (error) {
+    if (error.message !== 'unauthorized') toast('后台接口不可用');
+  }
+})();
+</script>
+</body>
+</html>

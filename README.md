@@ -57,13 +57,28 @@ docker compose logs -f
 
 容器运行时只有 `debian:12-slim`、Go 二进制和 `/app/yt-dlp`，没有 Python。镜像自带 `--health` 健康检查。需要高画质分轨时，在 Dockerfile 里加 ffmpeg。
 
+## 后台管理
+
+在 `.env` 里设置 `ADMIN_PASSWORD` 后访问 `/admin`。
+
+```env
+ADMIN_PASSWORD=换个强密码
+ADMIN_SESSION_SECRET=随机字符串
+```
+
+后台可以改平台开关、限额、代理、Cookie、签名密钥。保存后写入 `data/admin-config.json`，立即生效，重启后保留。
+
+配置优先级：进程环境变量 > `data/admin-config.json` > `.env` > 默认值。用 Docker 注入的环境变量不会被后台覆盖。Cookie 和签名密钥在页面里不回显明文，留空表示保持不变。
+
+`ADMIN_SESSION_SECRET` 留空时每次启动随机生成，重启后要重新登录。
+
 ## 测试
 
 ```bash
 go test ./...
 ```
 
-19 个测试覆盖提链、签名、限额、平台识别、SSRF 跳转、画质回退、HTTP 接口。
+22 个测试覆盖提链、签名、限额、平台识别、SSRF 跳转、画质回退、HTTP 接口、后台登录和配置热更新。
 
 ## 接口
 
@@ -89,6 +104,8 @@ go test ./...
 | `YTDLP_BIN` | `bin/` 下的独立二进制 | yt-dlp 可执行文件路径 |
 | `INSECURE_TLS` | 0 | 仅在私有 CA 环境开启 |
 | `TRUST_SYSTEM_PROXY` | 0 | 继承系统代理变量 |
+| `ADMIN_PASSWORD` | 空 | 后台密码，留空则关闭后台 |
+| `ADMIN_SESSION_SECRET` | 随机 | 后台会话签名密钥 |
 
 Cookie 和密钥只留在后端。`/api/config` 不返回任何凭据。
 

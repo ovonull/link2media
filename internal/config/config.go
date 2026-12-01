@@ -1,9 +1,10 @@
-// 配置读取：环境变量优先，.env 只补缺口。
+// 配置读取：进程环境变量 > 后台保存的配置 > .env > 默认值。
 package config
 
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -33,6 +34,9 @@ type Settings struct {
 	YtDlpBin        string
 	InsecureTLS     bool
 	TrustSysProxy   bool
+	AdminPassword   string
+	AdminSecret     string
+	DataDir         string
 }
 
 var defaultPlatforms = []string{
@@ -40,50 +44,85 @@ var defaultPlatforms = []string{
 	"xiaohongshu", "weibo", "zhihu", "github",
 }
 
-func Load() Settings {
-	loadEnvFile()
+var editableKeys = []string{
+	"MAX_SIZE_MB", "MAX_DURATION_SEC", "MAX_HEIGHT", "MAX_IMAGES",
+	"REQUEST_TIMEOUT", "PROXY", "DOWNLOAD_ENABLED", "SIGN_SECRET", "SIGN_TTL",
+	"PLATFORMS", "BILIBILI_COOKIE", "DOUYIN_COOKIE", "XHS_COOKIE",
+	"WEIBO_COOKIE", "ZHIHU_COOKIE", "INSECURE_TLS", "TRUST_SYSTEM_PROXY",
+}
 
-	secret := env("SIGN_SECRET", "")
-	if secret == "" {
-		buf := make([]byte, 16)
-		_, _ = rand.Read(buf)
-		secret = hex.EncodeToString(buf)
+func Load() Settings {
+	processEnv := map[string]bool{}
+	for _, item := range os.Environ() {
+		key, _, ok := strings.Cut(item, "=")
+		if ok {
+			processEnv[key] = true
+		}
+	}
+	loadEnvFile()
+	overrides := loadOverrides(filepath.Join("data", "admin-config.json"))
+
+	get := func(key, fallback string) string {
+		if processEnv[key] {
+			return env(key, fallback)
+		}
+		if value, ok := overrides[key]; ok {
+			return value
+		}
+		return env(key, fallback)
+	}
+	getInt := func(key string, fallback int) int {
+		return parseInt(get(key, ""), fallback)
+	}
+	getBool := func(key string, fallback bool) bool {
+		return parseBool(get(key, ""), fallback)
 	}
 
+	secret := get("SIGN_SECRET", "")
+	if secret == "" {
+		secret = randomHex(16)
+	}
+	adminSecret := env("ADMIN_SESSION_SECRET", "")
+	if adminSecret == "" {
+		adminSecret = randomHex(16)
+	}
 	platforms := map[string]bool{}
-	for _, key := range strings.Split(env("PLATFORMS", strings.Join(defaultPlatforms, ",")), ",") {
+	for _, key := range strings.Split(get("PLATFORMS", strings.Join(defaultPlatforms, ",")), ",") {
 		key = strings.TrimSpace(key)
 		if key != "" {
 			platforms[key] = true
 		}
 	}
-	ytDlpBin := env("YTDLP_BIN", "")
+	ytDlpBin := get("YTDLP_BIN", "")
 	if ytDlpBin == "" {
 		ytDlpBin = defaultYtDlpBin()
 	}
 
 	return Settings{
-		MaxSizeMB:       envInt("MAX_SIZE_MB", 200),
-		MaxDurationSec:  envInt("MAX_DURATION_SEC", 900),
-		MaxHeight:       envInt("MAX_HEIGHT", 2160),
-		MaxImages:       envInt("MAX_IMAGES", 5),
-		RequestTimeout:  envInt("REQUEST_TIMEOUT", 20),
-		Proxy:           env("PROXY", ""),
-		DownloadEnabled: envBool("DOWNLOAD_ENABLED", true),
+		MaxSizeMB:       getInt("MAX_SIZE_MB", 200),
+		MaxDurationSec:  getInt("MAX_DURATION_SEC", 900),
+		MaxHeight:       getInt("MAX_HEIGHT", 2160),
+		MaxImages:       getInt("MAX_IMAGES", 5),
+		RequestTimeout:  getInt("REQUEST_TIMEOUT", 20),
+		Proxy:           get("PROXY", ""),
+		DownloadEnabled: getBool("DOWNLOAD_ENABLED", true),
 		SignSecret:      secret,
-		SignTTL:         envInt("SIGN_TTL", 1800),
+		SignTTL:         getInt("SIGN_TTL", 1800),
 		Platforms:       platforms,
-		BilibiliCookie:  env("BILIBILI_COOKIE", ""),
-		DouyinCookie:    env("DOUYIN_COOKIE", ""),
-		XHSCookie:       env("XHS_COOKIE", ""),
-		WeiboCookie:     env("WEIBO_COOKIE", ""),
-		ZhihuCookie:     env("ZHIHU_COOKIE", ""),
+		BilibiliCookie:  get("BILIBILI_COOKIE", ""),
+		DouyinCookie:    get("DOUYIN_COOKIE", ""),
+		XHSCookie:       get("XHS_COOKIE", ""),
+		WeiboCookie:     get("WEIBO_COOKIE", ""),
+		ZhihuCookie:     get("ZHIHU_COOKIE", ""),
 		Host:            env("HOST", "0.0.0.0"),
-		Port:            envInt("PORT", 8090),
+		Port:            parseInt(env("PORT", ""), 8090),
 		WebDir:          "web",
 		YtDlpBin:        ytDlpBin,
-		InsecureTLS:     envBool("INSECURE_TLS", false),
-		TrustSysProxy:   envBool("TRUST_SYSTEM_PROXY", false),
+		InsecureTLS:     getBool("INSECURE_TLS", false),
+		TrustSysProxy:   getBool("TRUST_SYSTEM_PROXY", false),
+		AdminPassword:   env("ADMIN_PASSWORD", ""),
+		AdminSecret:     adminSecret,
+		DataDir:         "data",
 	}
 }
 
@@ -118,28 +157,165 @@ func loadEnvFile() {
 	}
 }
 
-func defaultYtDlpBin() string {
-	name := "yt-dlp_linux"
-	if runtime.GOOS == "windows" {
-		name = "yt-dlp.exe"
+func loadOverrides(path string) map[string]string {
+	result := map[string]string{}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return result
 	}
-	path := filepath.Join("bin", name)
-	if _, err := os.Stat(path); err == nil {
-		return path
+	if err := json.Unmarshal(data, &result); err != nil {
+		return result
 	}
-	return "yt-dlp"
+	return result
 }
 
-func env(key, fallback string) string {
-	value, ok := os.LookupEnv(key)
-	if !ok {
-		return fallback
+// EditableValues 返回后台可编辑的键值，空值表示未设置。
+func (s Settings) EditableValues() map[string]string {
+	values := map[string]string{
+		"MAX_SIZE_MB":        strconv.Itoa(s.MaxSizeMB),
+		"MAX_DURATION_SEC":   strconv.Itoa(s.MaxDurationSec),
+		"MAX_HEIGHT":         strconv.Itoa(s.MaxHeight),
+		"MAX_IMAGES":         strconv.Itoa(s.MaxImages),
+		"REQUEST_TIMEOUT":    strconv.Itoa(s.RequestTimeout),
+		"PROXY":              s.Proxy,
+		"DOWNLOAD_ENABLED":   boolText(s.DownloadEnabled),
+		"SIGN_SECRET":        s.SignSecret,
+		"SIGN_TTL":           strconv.Itoa(s.SignTTL),
+		"PLATFORMS":          strings.Join(s.platformList(), ","),
+		"BILIBILI_COOKIE":    s.BilibiliCookie,
+		"DOUYIN_COOKIE":      s.DouyinCookie,
+		"XHS_COOKIE":         s.XHSCookie,
+		"WEIBO_COOKIE":       s.WeiboCookie,
+		"ZHIHU_COOKIE":       s.ZhihuCookie,
+		"INSECURE_TLS":       boolText(s.InsecureTLS),
+		"TRUST_SYSTEM_PROXY": boolText(s.TrustSysProxy),
 	}
-	return strings.TrimSpace(value)
+	return values
 }
 
-func envInt(key string, fallback int) int {
-	raw := env(key, "")
+func (s Settings) platformList() []string {
+	result := []string{}
+	for _, key := range defaultPlatforms {
+		if s.Platforms[key] {
+			result = append(result, key)
+		}
+	}
+	for key, enabled := range s.Platforms {
+		if enabled && !contains(result, key) {
+			result = append(result, key)
+		}
+	}
+	return result
+}
+
+func (s Settings) ConfigPath() string {
+	return filepath.Join(s.DataDir, "admin-config.json")
+}
+
+// ApplyEditable 用后台提交的值生成新配置，不改原对象。
+func (s Settings) ApplyEditable(values map[string]string, clearCookies map[string]bool) Settings {
+	result := s
+	result.Platforms = map[string]bool{}
+	for key, enabled := range s.Platforms {
+		result.Platforms[key] = enabled
+	}
+	value := func(key string) string {
+		if item, ok := values[key]; ok {
+			return strings.TrimSpace(item)
+		}
+		return ""
+	}
+	if raw, ok := values["PLATFORMS"]; ok {
+		result.Platforms = map[string]bool{}
+		for _, key := range strings.Split(raw, ",") {
+			key = strings.TrimSpace(key)
+			if key != "" {
+				result.Platforms[key] = true
+			}
+		}
+	}
+	for _, name := range []string{
+		"BILIBILI_COOKIE", "DOUYIN_COOKIE", "XHS_COOKIE", "WEIBO_COOKIE", "ZHIHU_COOKIE",
+	} {
+		if clearCookies[name] {
+			continue
+		}
+		if raw, ok := values[name]; ok && raw != "" {
+			switch name {
+			case "BILIBILI_COOKIE":
+				result.BilibiliCookie = raw
+			case "DOUYIN_COOKIE":
+				result.DouyinCookie = raw
+			case "XHS_COOKIE":
+				result.XHSCookie = raw
+			case "WEIBO_COOKIE":
+				result.WeiboCookie = raw
+			case "ZHIHU_COOKIE":
+				result.ZhihuCookie = raw
+			}
+		}
+	}
+	if clearCookies["BILIBILI_COOKIE"] {
+		result.BilibiliCookie = ""
+	}
+	if clearCookies["DOUYIN_COOKIE"] {
+		result.DouyinCookie = ""
+	}
+	if clearCookies["XHS_COOKIE"] {
+		result.XHSCookie = ""
+	}
+	if clearCookies["WEIBO_COOKIE"] {
+		result.WeiboCookie = ""
+	}
+	if clearCookies["ZHIHU_COOKIE"] {
+		result.ZhihuCookie = ""
+	}
+
+	result.MaxSizeMB = parseInt(value("MAX_SIZE_MB"), s.MaxSizeMB)
+	result.MaxDurationSec = parseInt(value("MAX_DURATION_SEC"), s.MaxDurationSec)
+	result.MaxHeight = parseInt(value("MAX_HEIGHT"), s.MaxHeight)
+	result.MaxImages = parseInt(value("MAX_IMAGES"), s.MaxImages)
+	result.RequestTimeout = parseInt(value("REQUEST_TIMEOUT"), s.RequestTimeout)
+	result.SignTTL = parseInt(value("SIGN_TTL"), s.SignTTL)
+	result.Proxy = value("PROXY")
+	result.DownloadEnabled = parseBool(value("DOWNLOAD_ENABLED"), s.DownloadEnabled)
+	result.InsecureTLS = parseBool(value("INSECURE_TLS"), s.InsecureTLS)
+	result.TrustSysProxy = parseBool(value("TRUST_SYSTEM_PROXY"), s.TrustSysProxy)
+	if secret := value("SIGN_SECRET"); secret != "" {
+		if secret == "__generate__" {
+			result.SignSecret = randomHex(16)
+		} else {
+			result.SignSecret = secret
+		}
+	}
+	return result
+}
+
+func EditableKeys() []string { return append([]string(nil), editableKeys...) }
+
+func randomHex(size int) string {
+	buf := make([]byte, size)
+	_, _ = rand.Read(buf)
+	return hex.EncodeToString(buf)
+}
+
+func boolText(value bool) string {
+	if value {
+		return "true"
+	}
+	return "false"
+}
+
+func contains(values []string, target string) bool {
+	for _, value := range values {
+		if value == target {
+			return true
+		}
+	}
+	return false
+}
+
+func parseInt(raw string, fallback int) int {
 	if raw == "" {
 		return fallback
 	}
@@ -150,10 +326,30 @@ func envInt(key string, fallback int) int {
 	return value
 }
 
-func envBool(key string, fallback bool) bool {
-	raw := strings.ToLower(env(key, ""))
+func parseBool(raw string, fallback bool) bool {
+	raw = strings.ToLower(strings.TrimSpace(raw))
 	if raw == "" {
 		return fallback
 	}
 	return raw == "1" || raw == "true" || raw == "yes" || raw == "on"
+}
+
+func env(key, fallback string) string {
+	value, ok := os.LookupEnv(key)
+	if !ok {
+		return fallback
+	}
+	return strings.TrimSpace(value)
+}
+
+func defaultYtDlpBin() string {
+	name := "yt-dlp_linux"
+	if runtime.GOOS == "windows" {
+		name = "yt-dlp.exe"
+	}
+	path := filepath.Join("bin", name)
+	if _, err := os.Stat(path); err == nil {
+		return path
+	}
+	return "yt-dlp"
 }

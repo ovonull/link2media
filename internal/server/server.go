@@ -1,7 +1,8 @@
-// HTTP 服务：三个接口 + 静态页面。
+// HTTP 服务：解析接口 + 静态页面 + 管理后台。
 package server
 
 import (
+	"crypto/subtle"
 	"crypto/tls"
 	"encoding/json"
 	"fmt"
@@ -9,11 +10,15 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"runtime"
 	"strconv"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/net/proxy"
 
+	"link2media/internal/admin"
 	"link2media/internal/config"
 	"link2media/internal/core"
 	"link2media/internal/download"
@@ -22,9 +27,18 @@ import (
 )
 
 type Handler struct {
+	mu             sync.RWMutex
 	settings       config.Settings
 	parseClient    *http.Client
 	downloadClient *http.Client
+	started        time.Time
+	requests       atomic.Int64
+	mux            http.Handler
+}
+
+func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	h.requests.Add(1)
+	h.mux.ServeHTTP(w, r)
 }
 
 func NewClients(settings config.Settings) (*http.Client, *http.Client, error) {
@@ -67,12 +81,21 @@ func NewClients(settings config.Settings) (*http.Client, *http.Client, error) {
 	return parseClient, &downloadClient, nil
 }
 
-func NewHandler(settings config.Settings, parseClient, downloadClient *http.Client) http.Handler {
-	h := &Handler{settings: settings, parseClient: parseClient, downloadClient: downloadClient}
+func NewHandler(settings config.Settings, parseClient, downloadClient *http.Client) *Handler {
+	h := &Handler{
+		settings: settings, parseClient: parseClient, downloadClient: downloadClient,
+		started: time.Now(),
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/config", h.config)
 	mux.HandleFunc("POST /api/parse", h.parse)
 	mux.HandleFunc("GET /api/download", h.download)
+	mux.HandleFunc("POST /api/admin/login", h.login)
+	mux.HandleFunc("POST /api/admin/logout", h.logout)
+	mux.HandleFunc("GET /api/admin/config", h.withAuth(h.adminConfig))
+	mux.HandleFunc("POST /api/admin/config", h.withAuth(h.saveAdminConfig))
+	mux.HandleFunc("GET /api/admin/status", h.withAuth(h.adminStatus))
+	mux.HandleFunc("GET /admin", h.adminPage)
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.Dir(settings.WebDir))))
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {
@@ -81,15 +104,37 @@ func NewHandler(settings config.Settings, parseClient, downloadClient *http.Clie
 		}
 		http.ServeFile(w, r, filepath.Join(settings.WebDir, "index.html"))
 	})
-	return mux
+	h.mux = mux
+	return h
+}
+
+func (h *Handler) snapshot() (config.Settings, *http.Client, *http.Client) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.settings, h.parseClient, h.downloadClient
+}
+
+func (h *Handler) withAuth(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		settings, _, _ := h.snapshot()
+		cookie, err := r.Cookie(admin.CookieName)
+		if err != nil || !admin.ValidToken(settings.AdminSecret, cookie.Value) {
+			writeJSON(w, http.StatusUnauthorized, map[string]any{
+				"success": false, "message": "请先登录后台",
+			})
+			return
+		}
+		next(w, r)
+	}
 }
 
 func (h *Handler) config(w http.ResponseWriter, r *http.Request) {
+	settings, _, _ := h.snapshot()
 	platforms := []map[string]any{}
 	for _, item := range parser.All() {
 		platforms = append(platforms, map[string]any{
 			"key": item.Key(), "name": item.Name(), "kind": item.Kind(),
-			"needs_proxy": item.NeedsProxy(), "enabled": h.settings.Platforms[item.Key()],
+			"needs_proxy": item.NeedsProxy(), "enabled": settings.Platforms[item.Key()],
 		})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -97,13 +142,13 @@ func (h *Handler) config(w http.ResponseWriter, r *http.Request) {
 		"data": map[string]any{
 			"platforms": platforms,
 			"limits": map[string]any{
-				"max_size_mb": h.settings.MaxSizeMB,
-				"max_duration_text": durationText(h.settings.MaxDurationSec),
-				"max_images": h.settings.MaxImages,
-				"max_height": h.settings.MaxHeight,
+				"max_size_mb":       settings.MaxSizeMB,
+				"max_duration_text": durationText(settings.MaxDurationSec),
+				"max_images":        settings.MaxImages,
+				"max_height":        settings.MaxHeight,
 			},
-			"download_enabled": h.settings.DownloadEnabled,
-			"proxy_configured": h.settings.Proxy != "",
+			"download_enabled": settings.DownloadEnabled,
+			"proxy_configured": settings.Proxy != "",
 		},
 	})
 }
@@ -120,7 +165,8 @@ func (h *Handler) parse(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	data, err := service.ParseInput(r.Context(), payload.Text, h.parseClient, h.settings)
+	settings, parseClient, _ := h.snapshot()
+	data, err := service.ParseInput(r.Context(), payload.Text, parseClient, settings)
 	if err != nil {
 		if platformError, ok := err.(*core.PlatformError); ok {
 			writeJSON(w, http.StatusOK, map[string]any{
@@ -155,9 +201,98 @@ func (h *Handler) download(w http.ResponseWriter, r *http.Request) {
 	if filename == "" {
 		filename = download.SafeFilename("", platform, quality, "mp4")
 	}
-	if err := download.StreamMedia(w, r, h.downloadClient, h.settings, platform, rawURL, expires, signature, filename, inline); err != nil {
+	settings, _, downloadClient := h.snapshot()
+	if err := download.StreamMedia(w, r, downloadClient, settings, platform, rawURL, expires, signature, filename, inline); err != nil {
 		writeJSON(w, http.StatusForbidden, map[string]any{"success": false, "message": err.Error()})
 	}
+}
+
+func (h *Handler) adminPage(w http.ResponseWriter, r *http.Request) {
+	settings, _, _ := h.snapshot()
+	http.ServeFile(w, r, filepath.Join(settings.WebDir, "admin.html"))
+}
+
+func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
+	var payload struct {
+		Password string `json:"password"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&payload); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"success": false, "message": "请求格式错误"})
+		return
+	}
+	settings, _, _ := h.snapshot()
+	if settings.AdminPassword == "" {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]any{
+			"success": false, "message": "后台未启用", "hint": "先在 .env 设置 ADMIN_PASSWORD 后重启",
+		})
+		return
+	}
+	if subtle.ConstantTimeCompare([]byte(payload.Password), []byte(settings.AdminPassword)) != 1 {
+		writeJSON(w, http.StatusUnauthorized, map[string]any{"success": false, "message": "密码不对"})
+		return
+	}
+	token, expires := admin.LoginToken(settings.AdminSecret, 12*time.Hour)
+	http.SetCookie(w, &http.Cookie{
+		Name: admin.CookieName, Value: token, Path: "/", HttpOnly: true,
+		SameSite: http.SameSiteLaxMode, Expires: time.Unix(expires, 0),
+	})
+	writeJSON(w, http.StatusOK, map[string]any{"success": true})
+}
+
+func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
+	http.SetCookie(w, &http.Cookie{
+		Name: admin.CookieName, Value: "", Path: "/", HttpOnly: true,
+		SameSite: http.SameSiteLaxMode, MaxAge: -1,
+	})
+	writeJSON(w, http.StatusOK, map[string]any{"success": true})
+}
+
+func (h *Handler) adminConfig(w http.ResponseWriter, r *http.Request) {
+	settings, _, _ := h.snapshot()
+	writeJSON(w, http.StatusOK, map[string]any{"success": true, "data": admin.MaskedConfig(settings)})
+}
+
+func (h *Handler) saveAdminConfig(w http.ResponseWriter, r *http.Request) {
+	var payload struct {
+		Values map[string]string `json:"values"`
+		Clear  map[string]bool   `json:"clear"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(&payload); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"success": false, "message": "请求格式错误"})
+		return
+	}
+	h.mu.Lock()
+	next := h.settings.ApplyEditable(payload.Values, payload.Clear)
+	parseClient, downloadClient, err := NewClients(next)
+	if err == nil {
+		err = admin.Save(next.ConfigPath(), next.EditableValues())
+	}
+	if err == nil {
+		h.settings = next
+		h.parseClient = parseClient
+		h.downloadClient = downloadClient
+	}
+	h.mu.Unlock()
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"success": false, "message": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"success": true, "message": "已保存并生效"})
+}
+
+func (h *Handler) adminStatus(w http.ResponseWriter, r *http.Request) {
+	settings, _, _ := h.snapshot()
+	writeJSON(w, http.StatusOK, map[string]any{
+		"success": true,
+		"data": map[string]any{
+			"uptime_sec":   int(time.Since(h.started).Seconds()),
+			"requests":     h.requests.Load(),
+			"goroutines":   runtime.NumGoroutine(),
+			"go_version":   runtime.Version(),
+			"yt_dlp_bin":   settings.YtDlpBin,
+			"platforms_on": len(settings.Platforms),
+		},
+	})
 }
 
 func writeJSON(w http.ResponseWriter, status int, payload any) {

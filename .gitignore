@@ -1,4 +1,5 @@
 .env
+data/
 bin/
 link2media.exe
 link2media
