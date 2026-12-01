@@ -1,0 +1,26 @@
+services:
+  link2media:
+    build: .
+    image: link2media-go:local
+    container_name: link2media-go
+    restart: unless-stopped
+    ports:
+      - "8090:8090"
+    environment:
+      TZ: Asia/Shanghai
+      HOST: 0.0.0.0
+      PORT: "8090"
+      MAX_SIZE_MB: "200"
+      MAX_DURATION_SEC: "900"
+      MAX_IMAGES: "5"
+      MAX_HEIGHT: "2160"
+      YTDLP_BIN: /app/yt-dlp
+      # BILIBILI_COOKIE: ""
+      # DOUYIN_COOKIE: ""
+      # XHS_COOKIE: ""
+      # WEIBO_COOKIE: ""
+      # ZHIHU_COOKIE: ""
+      # SIGN_SECRET: "换成一个随机字符串"
+      # PROXY: "http://host.docker.internal:7890"
+    # volumes:
+    #   - ./.env:/app/.env:ro

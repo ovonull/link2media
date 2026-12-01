@@ -1,0 +1,8 @@
+.env
+.git
+.venv
+bin
+*.zip
+*.log
+.vscode
+.idea

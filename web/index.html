@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>视频解析 · 一键去水印下载</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="aura aura-1"></div>
+  <div class="aura aura-2"></div>
+
+  <main class="shell">
+    <header class="hero">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span class="brand-name">Link2Media</span>
+        <span class="brand-tag">视频解析</span>
+      </div>
+      <h1>粘贴链接，拿到能直接播放的源文件</h1>
+      <p class="hero-sub">支持 B站 · 抖音 · 小红书 · YouTube · X · 微博 · 知乎 · GitHub</p>
+    </header>
+
+    <section class="panel input-panel">
+      <div class="input-wrap">
+        <textarea id="link-input" rows="2" placeholder="粘贴视频链接，或直接粘贴 App 里复制的整段分享文案&#10;例如：8.88 复制打开抖音，看看【某某】的作品 https://v.douyin.com/xxxxx/"></textarea>
+        <button id="clear-btn" class="clear-btn" type="button" title="清空" hidden>×</button>
+      </div>
+      <div class="input-actions">
+        <button id="paste-btn" class="btn ghost" type="button">读取剪贴板</button>
+        <button id="parse-btn" class="btn primary" type="button">
+          <span class="btn-label">开始解析</span>
+          <span class="spinner" hidden></span>
+        </button>
+      </div>
+      <div class="chips" id="platform-chips"></div>
+    </section>
+
+    <section id="status" class="panel status-panel" hidden></section>
+
+    <section id="result" class="result" hidden>
+      <article class="panel media-card">
+        <div class="cover-wrap">
+          <img id="cover-img" alt="" />
+          <span id="kind-badge" class="kind-badge"></span>
+        </div>
+        <div class="media-body">
+          <div class="meta-row">
+            <span id="platform-badge" class="platform-badge"></span>
+            <span id="duration-badge" class="meta-text"></span>
+          </div>
+          <h2 id="result-title"></h2>
+          <div class="author-row">
+            <img id="author-avatar" alt="" hidden />
+            <span id="author-name" class="meta-text"></span>
+          </div>
+          <p id="result-desc" class="desc"></p>
+          <div id="extra-facts" class="facts"></div>
+        </div>
+      </article>
+
+      <article id="warning-box" class="panel warn-panel" hidden></article>
+
+      <article id="player-card" class="panel player-card" hidden>
+        <div class="player-head">
+          <h3>在线播放 <span id="player-quality" class="player-quality"></span></h3>
+          <div class="player-actions">
+            <label class="autoplay-switch" title="开启后，解析完成自动开始播放；若浏览器限制有声播放，会自动静音">
+              <input id="player-autoplay" type="checkbox" />
+              <span class="switch-track"><span class="switch-thumb"></span></span>
+              <span class="switch-label">自动播放</span>
+            </label>
+            <a id="player-download" class="mini primary" href="#" download>下载此画质</a>
+            <button id="player-close" class="mini" type="button">关闭</button>
+          </div>
+        </div>
+        <video id="player" controls playsinline preload="metadata"></video>
+        <div id="player-error" class="player-error" hidden></div>
+      </article>
+
+      <article class="panel links-card">
+        <div class="links-head">
+          <h3 id="links-title">下载地址</h3>
+          <span class="meta-text" id="links-count"></span>
+        </div>
+        <ul id="links-list" class="links-list"></ul>
+        <div id="images-grid" class="images-grid" hidden></div>
+      </article>
+    </section>
+
+    <footer class="foot">
+      <span id="limits-text"></span>
+      <span class="dot">·</span>
+      <a href="https://github.com" target="_blank" rel="noreferrer" id="source-link" hidden>项目地址</a>
+    </footer>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

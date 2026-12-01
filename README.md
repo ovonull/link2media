@@ -1,0 +1,99 @@
+# Link2Media Go 版
+
+把 Python/FastAPI 版改写成 Go。前端 `web/` 原样保留，接口不变。
+
+## 和 Python 版的区别
+
+- 后端是单个 Go 二进制，启动快，镜像里不需要 pip 装 FastAPI。
+- 下载代理自己处理跳转，每一跳都重新校验公网地址，防止公网 CDN 跳到内网。
+- YouTube / X 调用 yt-dlp 独立二进制。容器里没有 Python，也没有 pip。
+- 没装 ffmpeg 时，分轨格式直接报错，不再给无声视频。
+- B 站画质按高到低逐档降级，不会跳过 4K 档。
+
+## 启动
+
+需要 Go 1.27。仓库不含 yt-dlp 二进制，也不用装 Python。先下载对应平台的独立文件：
+
+```bash
+mkdir -p bin
+curl -fL -o bin/yt-dlp.exe https://gh-proxy.com/https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp.exe
+sha256sum bin/yt-dlp.exe
+```
+
+Linux 换成 `yt-dlp_linux`。对应的官方 sha256：
+
+- `yt-dlp.exe`：`622ed48023cac1daa52a3bf3a6ac38f03514de214b5f0fa069389fd0f6d17e5c`
+- `yt-dlp_linux`：`249ddb058234276bc449b9cd9492aad9f133bda5923c61a9e39983ae114ef17d`
+
+然后启动：
+
+```bash
+cp .env.example .env
+go run .
+```
+
+打开 `http://127.0.0.1:8090`。
+
+程序会自动找 `bin/yt-dlp.exe`（Windows）或 `bin/yt-dlp_linux`（Linux）。也可以手动指定：
+
+```env
+YTDLP_BIN=D:/test/link2media-go/bin/yt-dlp.exe
+```
+
+更新 yt-dlp 版本时改 Dockerfile 里的 `YTDLP_VERSION` 和 `YTDLP_SHA256`，同时更新上面的下载链接和校验值。
+
+构建二进制：
+
+```bash
+go build -o link2media.exe .
+```
+
+## Docker
+
+```bash
+docker compose up -d --build
+docker compose logs -f
+```
+
+容器运行时只有 `debian:12-slim`、Go 二进制和 `/app/yt-dlp`，没有 Python。镜像自带 `--health` 健康检查。需要高画质分轨时，在 Dockerfile 里加 ffmpeg。
+
+## 测试
+
+```bash
+go test ./...
+```
+
+19 个测试覆盖提链、签名、限额、平台识别、SSRF 跳转、画质回退、HTTP 接口。
+
+## 接口
+
+- `GET /api/config`：平台清单和限额。
+- `POST /api/parse`：解析链接。
+- `GET /api/download`：带签名的下载代理。
+
+失败返回 `success: false` 加 `code`、`message`、`hint`。
+
+## 配置
+
+环境变量优先，`.env` 只补没设置的项。主要变量：
+
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `PORT` | 8090 | 监听端口 |
+| `MAX_SIZE_MB` | 200 | 单文件上限，0 不限 |
+| `MAX_DURATION_SEC` | 900 | 时长上限，0 不限 |
+| `MAX_HEIGHT` | 2160 | 清晰度上限，0 不限 |
+| `MAX_IMAGES` | 5 | 图集张数，0 不限 |
+| `PROXY` | 空 | 出网代理，支持 http / socks5 |
+| `SIGN_SECRET` | 随机 | 下载签名密钥 |
+| `YTDLP_BIN` | `bin/` 下的独立二进制 | yt-dlp 可执行文件路径 |
+| `INSECURE_TLS` | 0 | 仅在私有 CA 环境开启 |
+| `TRUST_SYSTEM_PROXY` | 0 | 继承系统代理变量 |
+
+Cookie 和密钥只留在后端。`/api/config` 不返回任何凭据。
+
+## 已知限制
+
+- yt-dlp 独立二进制内部仍带 Python 运行时，只是不需要单独安装 Python 环境。要彻底纯 Go，得换 lux 或砍掉 YouTube / X。
+- 没有鉴权和限流。公开部署要在前面加反向代理。
+- 仓库没有 LICENSE，二次分发前先确认授权。
