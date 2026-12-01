@@ -15,6 +15,9 @@ services:
       MAX_IMAGES: "5"
       MAX_HEIGHT: "2160"
       YTDLP_BIN: /app/yt-dlp
+      # 后台密码要在这里传进容器。只写在同目录的 .env 里，容器读不到。
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
+      ADMIN_SESSION_SECRET: "${ADMIN_SESSION_SECRET:-}"
       # BILIBILI_COOKIE: ""
       # DOUYIN_COOKIE: ""
       # XHS_COOKIE: ""
@@ -22,5 +25,9 @@ services:
       # ZHIHU_COOKIE: ""
       # SIGN_SECRET: "换成一个随机字符串"
       # PROXY: "http://host.docker.internal:7890"
-    # volumes:
-    #   - ./.env:/app/.env:ro
+    volumes:
+      # 后台改的配置存在这里，不挂卷容器重建就丢。
+      - link2media-data:/app/data
+
+volumes:
+  link2media-data:

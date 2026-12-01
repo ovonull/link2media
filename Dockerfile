@@ -24,6 +24,7 @@ COPY --from=build /out/yt-dlp /app/yt-dlp
 COPY web/ ./web/
 
 RUN groupadd --system app && useradd --system --gid app --create-home app \
+    && mkdir -p /app/data \
     && chown -R app:app /app
 USER app
 

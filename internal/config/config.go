@@ -137,24 +137,43 @@ func loadEnvFile() {
 			continue
 		}
 		for _, line := range strings.Split(string(data), "\n") {
-			line = strings.TrimSpace(strings.TrimSuffix(line, "\r"))
-			if line == "" || strings.HasPrefix(line, "#") {
-				continue
-			}
-			key, value, ok := strings.Cut(line, "=")
+			key, value, ok := parseEnvLine(line)
 			if !ok {
 				continue
 			}
-			key = strings.TrimSpace(key)
-			value = strings.Trim(strings.TrimSpace(value), "\"'")
-			if key != "" {
-				if _, exists := os.LookupEnv(key); !exists {
-					_ = os.Setenv(key, value)
-				}
+			if _, exists := os.LookupEnv(key); !exists {
+				_ = os.Setenv(key, value)
 			}
 		}
 		return
 	}
+}
+
+// parseEnvLine 解析一行 KEY=VALUE，忽略空行和注释。
+// 兼容 BOM、CRLF、export 前缀、值两侧引号。
+func parseEnvLine(line string) (string, string, bool) {
+	line = strings.TrimPrefix(line, "\ufeff")
+	line = strings.TrimSpace(line)
+	if line == "" || strings.HasPrefix(line, "#") {
+		return "", "", false
+	}
+	line = strings.TrimPrefix(line, "export ")
+	key, value, ok := strings.Cut(line, "=")
+	if !ok {
+		return "", "", false
+	}
+	key = strings.TrimSpace(strings.TrimPrefix(key, "\ufeff"))
+	value = strings.TrimSpace(value)
+	if len(value) >= 2 {
+		quote := value[0]
+		if (quote == '"' || quote == '\'') && value[len(value)-1] == quote {
+			value = value[1 : len(value)-1]
+		}
+	}
+	if key == "" {
+		return "", "", false
+	}
+	return key, value, true
 }
 
 func loadOverrides(path string) map[string]string {

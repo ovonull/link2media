@@ -59,18 +59,27 @@ docker compose logs -f
 
 ## 后台管理
 
-在 `.env` 里设置 `ADMIN_PASSWORD` 后访问 `/admin`。
+设置 `ADMIN_PASSWORD` 后访问 `/admin`。服务启动时日志会打印「管理后台：已启用 / 未启用」，不用登进去猜。
 
 ```env
 ADMIN_PASSWORD=换个强密码
 ADMIN_SESSION_SECRET=随机字符串
 ```
 
-后台可以改平台开关、限额、代理、Cookie、签名密钥。保存后写入 `data/admin-config.json`，立即生效，重启后保留。
+**密码放在哪里，取决于怎么启动：**
+
+- 直接跑二进制：`.env` 要放在启动目录，或者和可执行文件同一层。两个位置都会找。
+- 跑 Docker：`.env` 放在 `docker-compose.yml` 旁边，Compose 会自动把 `${ADMIN_PASSWORD}` 传进容器（compose 文件里已经接好了）。只写 `.env` 而不在 `environment` 里传，容器是读不到的。
+
+改完配置要重启服务才生效。判断有没有读到，最省事的办法是 `curl 服务地址/api/config`，返回里的 `admin_enabled` 就是答案。
+
+后台可以改平台开关、限额、代理、Cookie、签名密钥。保存后写入 `data/admin-config.json`，立即生效，重启后保留。容器版已经把 `data` 挂成了卷，重建容器不会丢。
 
 配置优先级：进程环境变量 > `data/admin-config.json` > `.env` > 默认值。用 Docker 注入的环境变量不会被后台覆盖。Cookie 和签名密钥在页面里不回显明文，留空表示保持不变。
 
 `ADMIN_SESSION_SECRET` 留空时每次启动随机生成，重启后要重新登录。
+
+.env 解析容错：带 BOM、CRLF、`export` 前缀、值两侧加引号都能正确读。
 
 ## 测试
 
@@ -78,7 +87,7 @@ ADMIN_SESSION_SECRET=随机字符串
 go test ./...
 ```
 
-22 个测试覆盖提链、签名、限额、平台识别、SSRF 跳转、画质回退、HTTP 接口、后台登录和配置热更新。
+测试覆盖提链、签名、限额、平台识别、SSRF 跳转、画质回退、HTTP 接口、后台登录、配置热更新和 .env 解析。
 
 ## 接口
 

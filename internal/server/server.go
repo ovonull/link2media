@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -149,6 +150,7 @@ func (h *Handler) config(w http.ResponseWriter, r *http.Request) {
 			},
 			"download_enabled": settings.DownloadEnabled,
 			"proxy_configured": settings.Proxy != "",
+			"admin_enabled":    strings.TrimSpace(settings.AdminPassword) != "",
 		},
 	})
 }
@@ -221,9 +223,11 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	settings, _, _ := h.snapshot()
-	if settings.AdminPassword == "" {
+	if strings.TrimSpace(settings.AdminPassword) == "" {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]any{
-			"success": false, "message": "后台未启用", "hint": "先在 .env 设置 ADMIN_PASSWORD 后重启",
+			"success": false,
+			"message": "后台未启用",
+			"hint":    "服务没读到 ADMIN_PASSWORD：本地版把 .env 放在启动目录或可执行文件旁；容器版要加到 environment 里。改完重启服务。",
 		})
 		return
 	}

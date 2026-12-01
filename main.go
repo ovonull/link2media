@@ -28,6 +28,7 @@ func main() {
 	}
 	log.Printf("服务启动：平台=%s，代理=%s，单文件上限=%dMB，yt-dlp=%s",
 		strings.Join(platforms, ","), firstNonEmpty(settings.Proxy, "直连"), settings.MaxSizeMB, settings.YtDlpBin)
+	log.Printf("管理后台：%s", adminState(settings))
 
 	handler := server.NewHandler(settings, parseClient, downloadClient)
 	address := fmt.Sprintf("%s:%d", settings.Host, settings.Port)
@@ -58,4 +59,12 @@ func firstNonEmpty(values ...string) string {
 		}
 	}
 	return ""
+}
+
+// adminState 说明后台是否可用，省得登录时才去猜。
+func adminState(settings config.Settings) string {
+	if strings.TrimSpace(settings.AdminPassword) != "" {
+		return "已启用，访问 /admin 登录"
+	}
+	return "未启用，没读到 ADMIN_PASSWORD（放在启动目录或可执行文件旁的 .env，容器里要加环境变量）"
 }
