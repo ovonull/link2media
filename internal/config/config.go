@@ -37,6 +37,8 @@ type Settings struct {
 	AdminPassword   string
 	AdminSecret     string
 	DataDir         string
+	HeadCode        string
+	BodyCode        string
 }
 
 var defaultPlatforms = []string{
@@ -49,6 +51,7 @@ var editableKeys = []string{
 	"REQUEST_TIMEOUT", "PROXY", "DOWNLOAD_ENABLED", "SIGN_SECRET", "SIGN_TTL",
 	"PLATFORMS", "BILIBILI_COOKIE", "DOUYIN_COOKIE", "XHS_COOKIE",
 	"WEIBO_COOKIE", "ZHIHU_COOKIE", "INSECURE_TLS", "TRUST_SYSTEM_PROXY",
+	"HEAD_CODE", "BODY_CODE",
 }
 
 func Load() Settings {
@@ -123,6 +126,8 @@ func Load() Settings {
 		AdminPassword:   env("ADMIN_PASSWORD", ""),
 		AdminSecret:     adminSecret,
 		DataDir:         "data",
+		HeadCode:        get("HEAD_CODE", ""),
+		BodyCode:        get("BODY_CODE", ""),
 	}
 }
 
@@ -208,6 +213,8 @@ func (s Settings) EditableValues() map[string]string {
 		"ZHIHU_COOKIE":       s.ZhihuCookie,
 		"INSECURE_TLS":       boolText(s.InsecureTLS),
 		"TRUST_SYSTEM_PROXY": boolText(s.TrustSysProxy),
+		"HEAD_CODE":          s.HeadCode,
+		"BODY_CODE":          s.BodyCode,
 	}
 	return values
 }
@@ -306,6 +313,13 @@ func (s Settings) ApplyEditable(values map[string]string, clearCookies map[strin
 		} else {
 			result.SignSecret = secret
 		}
+	}
+	// 自定义代码原样保存，不 trim：留空表示关掉注入。
+	if raw, ok := values["HEAD_CODE"]; ok {
+		result.HeadCode = raw
+	}
+	if raw, ok := values["BODY_CODE"]; ok {
+		result.BodyCode = raw
 	}
 	return result
 }

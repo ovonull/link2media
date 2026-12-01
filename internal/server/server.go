@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -103,10 +104,64 @@ func NewHandler(settings config.Settings, parseClient, downloadClient *http.Clie
 			http.NotFound(w, r)
 			return
 		}
-		http.ServeFile(w, r, filepath.Join(settings.WebDir, "index.html"))
+		h.publicPage(w, r)
 	})
 	h.mux = mux
 	return h
+}
+
+// publicPage 输出首页，并把后台配置的自定义代码插进 <head> / </body>。
+func (h *Handler) publicPage(w http.ResponseWriter, r *http.Request) {
+	settings, _, _ := h.snapshot()
+	data, err := os.ReadFile(filepath.Join(settings.WebDir, "index.html"))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	// 配置随时可能改，别让浏览器缓存住旧代码。
+	w.Header().Set("Cache-Control", "no-cache")
+	_, _ = io.WriteString(w, injectCode(string(data), settings.HeadCode, settings.BodyCode))
+}
+
+// injectCode 把代码挂在闭合标签之前。标签找不到就原样返回，不猜位置。
+func injectCode(page, headCode, bodyCode string) string {
+	if headCode != "" {
+		page = insertBefore(page, "</head>", headCode)
+	}
+	if bodyCode != "" {
+		page = insertBefore(page, "</body>", bodyCode)
+	}
+	return page
+}
+
+func insertBefore(page, tag, code string) string {
+	index := indexFoldASCII(page, tag)
+	if index < 0 {
+		return page
+	}
+	return page[:index] + code + "\n" + page[index:]
+}
+
+// indexFoldASCII 按 ASCII 规则忽略大小写查找子串，避免把整页转小写后位置错位。
+func indexFoldASCII(s, lowerSub string) int {
+	for i := 0; i+len(lowerSub) <= len(s); i++ {
+		matched := true
+		for j := 0; j < len(lowerSub); j++ {
+			c := s[i+j]
+			if 'A' <= c && c <= 'Z' {
+				c += 'a' - 'A'
+			}
+			if c != lowerSub[j] {
+				matched = false
+				break
+			}
+		}
+		if matched {
+			return i
+		}
+	}
+	return -1
 }
 
 func (h *Handler) snapshot() (config.Settings, *http.Client, *http.Client) {

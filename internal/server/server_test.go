@@ -85,6 +85,76 @@ func TestIndexAndStatic(t *testing.T) {
 	}
 }
 
+func TestInjectCodePlacement(t *testing.T) {
+	page := "<html><head><title>x</title></head><body><p>hi</p></body></html>"
+	head := `<script src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"></script>`
+	body := `<ins class="adsbygoogle"></ins>`
+
+	got := injectCode(page, head, body)
+	if !strings.Contains(got, head+"\n</head>") {
+		t.Fatalf("头部代码应紧贴 </head> 之前：%s", got)
+	}
+	if !strings.Contains(got, body+"\n</body>") {
+		t.Fatalf("底部代码应紧贴 </body> 之前：%s", got)
+	}
+
+	// 大写标签也要认，但代码里的内容别被改写。
+	upper := "<HTML><HEAD></HEAD><BODY></BODY></HTML>"
+	got = injectCode(upper, "<meta>", "")
+	if !strings.Contains(got, "<meta>\n</HEAD>") || !strings.Contains(got, "<BODY>") {
+		t.Fatalf("大写标签处理不对：%s", got)
+	}
+
+	// 留空表示不注入。
+	if got := injectCode(page, "", ""); got != page {
+		t.Fatalf("空配置不应改动页面：%s", got)
+	}
+	// 找不到闭合标签就原样返回，不硬塞。
+	if got := injectCode("<div>x</div>", "<meta>", ""); got != "<div>x</div>" {
+		t.Fatalf("缺 </head> 时不应插入：%s", got)
+	}
+}
+
+func TestIndexInjectsSavedCustomCode(t *testing.T) {
+	handler := testHandler(t)
+	cookie := loginCookie(t, handler, "secret")
+
+	head := `<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1" crossorigin="anonymous"></script>`
+	payload, err := json.Marshal(map[string]any{
+		"values": map[string]string{"HEAD_CODE": head, "BODY_CODE": "<ins class=\"adsbygoogle\"></ins>"},
+		"clear":  map[string]bool{},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := httptest.NewRequest(http.MethodPost, "/api/admin/config", strings.NewReader(string(payload)))
+	request.AddCookie(cookie)
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("保存失败：%d %s", recorder.Code, recorder.Body.String())
+	}
+
+	recorder = httptest.NewRecorder()
+	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/", nil))
+	page := recorder.Body.String()
+	if !strings.Contains(page, "adsbygoogle.js?client=ca-pub-1") || !strings.Contains(page, `<ins class="adsbygoogle"></ins>`) {
+		t.Fatalf("首页没有注入保存的代码")
+	}
+	headAt := strings.Index(page, "adsbygoogle.js")
+	headEnd := strings.Index(page, "</head>")
+	if headAt < 0 || headEnd < 0 || headAt > headEnd {
+		t.Fatal("代码没有插在 </head> 之前")
+	}
+
+	// 后台页面不注入，免得广告脚本影响自己。
+	recorder = httptest.NewRecorder()
+	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/admin", nil))
+	if strings.Contains(recorder.Body.String(), "client=ca-pub-1") {
+		t.Fatal("后台页面不应被注入自定义代码")
+	}
+}
+
 func loginCookie(t *testing.T, handler http.Handler, password string) *http.Cookie {
 	t.Helper()
 	body := `{"password":"` + password + `"}`
