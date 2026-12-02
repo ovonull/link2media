@@ -203,7 +203,7 @@ func TestAdminConfigSaveAppliesAndPersists(t *testing.T) {
 	request := httptest.NewRequest(http.MethodPost, "/api/admin/config", strings.NewReader(body))
 	request.AddCookie(cookie)
 	handler.ServeHTTP(recorder, request)
-	if recorder.Code != http.StatusOK || !strings.Contains(recorder.Body.String(), "已保存") {
+	if recorder.Code != http.StatusOK || !strings.Contains(recorder.Body.String(), "配置已应用") {
 		t.Fatalf("保存失败：%d %s", recorder.Code, recorder.Body.String())
 	}
 

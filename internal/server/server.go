@@ -176,7 +176,7 @@ func (h *Handler) withAuth(next http.HandlerFunc) http.HandlerFunc {
 		cookie, err := r.Cookie(admin.CookieName)
 		if err != nil || !admin.ValidToken(settings.AdminSecret, cookie.Value) {
 			writeJSON(w, http.StatusUnauthorized, map[string]any{
-				"success": false, "message": "请先登录后台",
+				"success": false, "message": "未通过身份验证",
 			})
 			return
 		}
@@ -274,20 +274,20 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 		Password string `json:"password"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&payload); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"success": false, "message": "请求格式错误"})
+		writeJSON(w, http.StatusBadRequest, map[string]any{"success": false, "message": "请求体格式错误"})
 		return
 	}
 	settings, _, _ := h.snapshot()
 	if strings.TrimSpace(settings.AdminPassword) == "" {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]any{
 			"success": false,
-			"message": "后台未启用",
-			"hint":    "服务没读到 ADMIN_PASSWORD：本地版把 .env 放在启动目录或可执行文件旁；容器版要加到 environment 里。改完重启服务。",
+			"message": "管理后台未启用",
+			"hint":    "未读取到 ADMIN_PASSWORD。二进制版需 .env 位于工作目录或可执行文件同级；容器版需经 environment 注入。修改后需重启。",
 		})
 		return
 	}
 	if subtle.ConstantTimeCompare([]byte(payload.Password), []byte(settings.AdminPassword)) != 1 {
-		writeJSON(w, http.StatusUnauthorized, map[string]any{"success": false, "message": "密码不对"})
+		writeJSON(w, http.StatusUnauthorized, map[string]any{"success": false, "message": "管理密码错误"})
 		return
 	}
 	token, expires := admin.LoginToken(settings.AdminSecret, 12*time.Hour)
@@ -317,7 +317,7 @@ func (h *Handler) saveAdminConfig(w http.ResponseWriter, r *http.Request) {
 		Clear  map[string]bool   `json:"clear"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(&payload); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"success": false, "message": "请求格式错误"})
+		writeJSON(w, http.StatusBadRequest, map[string]any{"success": false, "message": "请求体格式错误"})
 		return
 	}
 	h.mu.Lock()
@@ -336,7 +336,7 @@ func (h *Handler) saveAdminConfig(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"success": false, "message": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"success": true, "message": "已保存并生效"})
+	writeJSON(w, http.StatusOK, map[string]any{"success": true, "message": "配置已应用"})
 }
 
 func (h *Handler) adminStatus(w http.ResponseWriter, r *http.Request) {
