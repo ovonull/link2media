@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Link2Media 后台</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%234f6dff'/%3E%3Cpath d='M19 15.5v17l13-8.5-13-8.5Z' fill='white'/%3E%3C/svg%3E">
+<script>
+(function () {
+  try {
+    var mode = localStorage.getItem('l2m-admin-theme') || 'dark';
+    var dark = mode === 'dark' || (mode === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  } catch (_) {}
+})();
+</script>
 <style>
   :root {
     --bg: #0b1020;
@@ -21,7 +30,74 @@
     --warn: #fbbf24;
     --danger: #fb7185;
     --radius: 16px;
+    --glow-1: #1a2a6c;
+    --glow-2: #3a1c71;
+    --aura-2: #ff7ac8;
+    --fill: rgba(255, 255, 255, .055);
+    --fill-hover: rgba(255, 255, 255, .1);
+    --field: rgba(9, 14, 30, .55);
+    --field-focus: rgba(9, 14, 30, .8);
+    --ring: rgba(109, 139, 255, .16);
+    --ring-strong: rgba(109, 139, 255, .3);
+    --side-bg: rgba(8, 12, 26, .45);
+    --overlay: rgba(20, 27, 52, .94);
+    --shadow: 0 24px 60px rgba(4, 8, 24, .5);
+    --shadow-sm: 0 18px 44px rgba(4, 8, 24, .6);
+    --switch-off: rgba(255, 255, 255, .16);
+    --nav-active: rgba(109, 139, 255, .16);
+    --nav-active-text: #fff;
+    --divider: rgba(255, 255, 255, .07);
+    --ok-bg: rgba(74, 222, 128, .12);
+    --ok-glow: rgba(74, 222, 128, .18);
+    --ok-line: rgba(74, 222, 128, .4);
+    --warn-bg: rgba(251, 191, 36, .1);
+    --warn-line: rgba(251, 191, 36, .22);
+    --danger-glow: rgba(251, 113, 133, .18);
+    --danger-line: rgba(251, 113, 133, .45);
+    --on-overlay: #fff;
   }
+
+  html[data-theme="light"] {
+    --bg: #f6f8fc;
+    --glow-1: #dbe6ff;
+    --glow-2: #f7dcf1;
+    --aura-2: #f4a6d2;
+    --panel: rgba(255, 255, 255, .98);
+    --panel-2: #fff;
+    --line: rgba(30, 41, 80, .09);
+    --line-strong: rgba(30, 41, 80, .18);
+    --text: #1b2340;
+    --sub: rgba(27, 35, 64, .74);
+    --dim: rgba(27, 35, 64, .54);
+    --primary: #6d8bff;
+    --primary-strong: #4564ec;
+    --ok: #16a34a;
+    --warn: #b45309;
+    --danger: #dc2626;
+    --fill: rgba(30, 41, 80, .018);
+    --fill-hover: rgba(30, 41, 80, .045);
+    --field: rgba(255, 255, 255, .97);
+    --field-focus: #fff;
+    --ring: rgba(69, 100, 236, .16);
+    --ring-strong: rgba(69, 100, 236, .28);
+    --side-bg: rgba(255, 255, 255, .94);
+    --overlay: rgba(255, 255, 255, .98);
+    --shadow: 0 20px 50px rgba(30, 41, 80, .16);
+    --shadow-sm: 0 14px 34px rgba(30, 41, 80, .18);
+    --switch-off: rgba(30, 41, 80, .2);
+    --nav-active: rgba(69, 100, 236, .08);
+    --nav-active-text: #2b46c4;
+    --divider: rgba(30, 41, 80, .06);
+    --ok-bg: rgba(22, 163, 74, .11);
+    --ok-glow: rgba(22, 163, 74, .2);
+    --ok-line: rgba(22, 163, 74, .35);
+    --warn-bg: rgba(180, 83, 9, .08);
+    --warn-line: rgba(180, 83, 9, .22);
+    --danger-glow: rgba(220, 38, 38, .18);
+    --danger-line: rgba(220, 38, 38, .35);
+    --on-overlay: #1b2340;
+  }
+  html[data-theme="light"] .aura { opacity: .08; }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
 
@@ -30,27 +106,27 @@
     min-height: 100vh;
     color: var(--text);
     background:
-      radial-gradient(1200px 700px at 12% -10%, #1a2a6c 0%, transparent 60%),
-      radial-gradient(1000px 600px at 92% 6%, #3a1c71 0%, transparent 55%),
+      radial-gradient(1200px 700px at 12% -10%, var(--glow-1) 0%, transparent 60%),
+      radial-gradient(1000px 600px at 92% 6%, var(--glow-2) 0%, transparent 55%),
       var(--bg);
     font: 14px/1.6 "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
   .aura { position: fixed; filter: blur(90px); opacity: .3; pointer-events: none; z-index: 0; }
   .aura-1 { width: 420px; height: 420px; top: -140px; left: -100px; background: #4f6dff; }
-  .aura-2 { width: 380px; height: 380px; top: 46%; right: -150px; background: #ff7ac8; }
+  .aura-2 { width: 380px; height: 380px; top: 46%; right: -150px; background: var(--aura-2); }
 
   button { font: inherit; cursor: pointer; border: 0; border-radius: 10px; padding: 9px 16px; color: #fff; background: var(--primary-strong); transition: .16s; }
   button:hover:not(:disabled) { background: var(--primary); }
   button:disabled { opacity: .45; cursor: default; }
-  button.ghost { background: rgba(255, 255, 255, .08); color: var(--text); border: 1px solid var(--line); }
-  button.ghost:hover:not(:disabled) { background: rgba(255, 255, 255, .14); }
+  button.ghost { background: var(--fill); color: var(--text); border: 1px solid var(--line); }
+  button.ghost:hover:not(:disabled) { background: var(--fill-hover); }
   button.tiny { padding: 5px 10px; font-size: 12px; border-radius: 8px; }
   :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
   /* ---------- 登录 ---------- */
   .login-wrap { position: relative; z-index: 1; min-height: 100vh; display: grid; place-items: center; padding: 24px; }
-  .login-card { width: min(400px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 34px 30px 28px; backdrop-filter: blur(18px); box-shadow: 0 24px 60px rgba(4, 8, 24, .5); }
+  .login-card { width: min(400px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 34px 30px 28px; backdrop-filter: blur(18px); box-shadow: var(--shadow); }
   .login-card h1 { font-size: 20px; margin: 16px 0 6px; }
   .login-card p { margin: 0 0 22px; color: var(--sub); font-size: 13px; }
   .login-msg { margin-top: 14px; font-size: 13px; color: var(--danger); min-height: 20px; }
@@ -61,40 +137,40 @@
   /* ---------- 通用控件 ---------- */
   input[type=text], input[type=number], input[type=password] {
     width: 100%; padding: 10px 12px; font: inherit; color: var(--text);
-    background: rgba(9, 14, 30, .55); border: 1px solid var(--line); border-radius: 10px;
+    background: var(--field); border: 1px solid var(--line); border-radius: 10px;
     transition: .16s;
   }
   input::placeholder { color: var(--dim); }
-  input:focus { border-color: var(--primary); background: rgba(9, 14, 30, .8); outline: none; box-shadow: 0 0 0 3px rgba(109, 139, 255, .16); }
+  input:focus { border-color: var(--primary); background: var(--field-focus); outline: none; box-shadow: 0 0 0 3px var(--ring); }
   input[type=number] { -moz-appearance: textfield; }
   input[type=number]::-webkit-outer-spin-button, input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 
   textarea {
     width: 100%; padding: 11px 13px; font: 12.5px/1.7 ui-monospace, "Cascadia Code", Consolas, "Courier New", monospace;
-    color: var(--text); background: rgba(9, 14, 30, .55); border: 1px solid var(--line); border-radius: 10px;
+    color: var(--text); background: var(--field); border: 1px solid var(--line); border-radius: 10px;
     resize: vertical; min-height: 104px; transition: .16s; tab-size: 2;
   }
   textarea::placeholder { color: var(--dim); font-family: "PingFang SC", "Microsoft YaHei", sans-serif; }
-  textarea:focus { border-color: var(--primary); background: rgba(9, 14, 30, .8); outline: none; box-shadow: 0 0 0 3px rgba(109, 139, 255, .16); }
+  textarea:focus { border-color: var(--primary); background: var(--field-focus); outline: none; box-shadow: 0 0 0 3px var(--ring); }
   .code-block { margin-bottom: 18px; }
   .code-block:last-child { margin-bottom: 0; }
   .code-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 7px; }
   .code-head label { font-size: 12.5px; color: var(--sub); }
   .code-head .count { font-size: 11.5px; color: var(--dim); }
-  .warnbar { display: flex; gap: 9px; align-items: flex-start; margin-top: 16px; padding: 11px 13px; border-radius: 10px; font-size: 12px; line-height: 1.6; color: var(--warn); background: rgba(251, 191, 36, .08); border: 1px solid rgba(251, 191, 36, .22); }
+  .warnbar { display: flex; gap: 9px; align-items: flex-start; margin-top: 16px; padding: 11px 13px; border-radius: 10px; font-size: 12px; line-height: 1.6; color: var(--warn); background: var(--warn-bg); border: 1px solid var(--warn-line); }
 
   .switch { position: relative; flex: 0 0 auto; width: 40px; height: 23px; }
   .switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-  .switch i { position: absolute; inset: 0; border-radius: 999px; background: rgba(255, 255, 255, .16); transition: .2s; pointer-events: none; }
+  .switch i { position: absolute; inset: 0; border-radius: 999px; background: var(--switch-off); transition: .2s; pointer-events: none; }
   .switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 17px; height: 17px; border-radius: 50%; background: #fff; transition: .2s; }
   .switch input:checked + i { background: var(--primary-strong); }
   .switch input:checked + i::after { transform: translateX(17px); }
-  .switch input:focus-visible + i { box-shadow: 0 0 0 3px rgba(109, 139, 255, .3); }
+  .switch input:focus-visible + i { box-shadow: 0 0 0 3px var(--ring-strong); }
 
   /* ---------- 骨架 ---------- */
   .app { position: relative; z-index: 1; display: grid; grid-template-columns: 228px minmax(0, 1fr); gap: 0; min-height: 100vh; }
 
-  .side { position: sticky; top: 0; height: 100vh; padding: 26px 16px 20px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 26px; background: rgba(8, 12, 26, .45); backdrop-filter: blur(14px); }
+  .side { position: sticky; top: 0; height: 100vh; padding: 26px 16px 20px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 26px; background: var(--side-bg); backdrop-filter: blur(14px); }
   .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; }
   .brand svg { flex: 0 0 auto; }
   .brand b { font-size: 15px; font-weight: 600; letter-spacing: .2px; }
@@ -102,15 +178,21 @@
 
   .nav { display: flex; flex-direction: column; gap: 2px; }
   .nav a { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; color: var(--sub); text-decoration: none; font-size: 13.5px; transition: .15s; }
-  .nav a:hover { color: var(--text); background: rgba(255, 255, 255, .05); }
-  .nav a.on { color: #fff; background: rgba(109, 139, 255, .16); box-shadow: inset 0 0 0 1px rgba(109, 139, 255, .3); }
+  .nav a:hover { color: var(--text); background: var(--fill); }
+  .nav a.on { color: var(--nav-active-text); background: var(--nav-active); box-shadow: inset 0 0 0 1px var(--ring-strong); }
   .nav a .ico { flex: 0 0 auto; width: 16px; height: 16px; opacity: .78; }
   .nav a.on .ico { opacity: 1; }
 
   .side-foot { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
-  .health { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, .04); border: 1px solid var(--line); font-size: 12px; color: var(--sub); }
-  .led { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px rgba(74, 222, 128, .18); flex: 0 0 auto; }
-  .led.bad { background: var(--danger); box-shadow: 0 0 0 3px rgba(251, 113, 133, .18); }
+  .theme-pick { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--fill); border: 1px solid var(--line); }
+  .theme-pick button { width: 30px; height: 27px; padding: 0; display: grid; place-items: center; background: transparent; color: var(--dim); border-radius: 7px; }
+  .theme-pick button:hover:not(:disabled) { background: var(--fill-hover); color: var(--text); }
+  .theme-pick button.on { background: var(--panel-2); color: var(--primary); box-shadow: 0 1px 4px rgba(0, 0, 0, .12); }
+  .theme-pick svg { width: 15px; height: 15px; }
+
+  .health { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--fill); border: 1px solid var(--line); font-size: 12px; color: var(--sub); }
+  .led { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px var(--ok-glow); flex: 0 0 auto; }
+  .led.bad { background: var(--danger); box-shadow: 0 0 0 3px var(--danger-glow); }
 
   .main { min-width: 0; padding: 26px 34px 120px; }
   .topbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 26px; flex-wrap: wrap; }
@@ -125,19 +207,19 @@
 
   /* ---------- 概览 ---------- */
   .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-  .kpi { background: rgba(255, 255, 255, .045); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .kpi { background: var(--fill); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
   .kpi span { display: block; color: var(--dim); font-size: 11.5px; margin-bottom: 6px; }
   .kpi b { font-size: 22px; font-weight: 600; letter-spacing: .4px; }
   .kpi b em { font-style: normal; font-size: 12px; color: var(--sub); margin-left: 2px; }
   .meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; margin-top: 18px; }
-  .meta div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid rgba(255, 255, 255, .07); font-size: 13px; }
+  .meta div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--divider); font-size: 13px; }
   .meta span { color: var(--dim); }
   .meta b { font-weight: 500; max-width: 62%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* ---------- 平台 ---------- */
   .plats { display: grid; grid-template-columns: repeat(auto-fill, minmax(188px, 1fr)); gap: 10px; }
-  .plat { display: flex; align-items: center; gap: 10px; padding: 11px 13px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, .035); cursor: pointer; transition: .15s; }
-  .plat:hover { background: rgba(255, 255, 255, .07); border-color: var(--line-strong); }
+  .plat { display: flex; align-items: center; gap: 10px; padding: 11px 13px; border-radius: 12px; border: 1px solid var(--line); background: var(--fill); cursor: pointer; transition: .15s; }
+  .plat:hover { background: var(--fill-hover); border-color: var(--line-strong); }
   .plat-badge { flex: 0 0 auto; width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; font-size: 12px; font-weight: 600; color: #fff; letter-spacing: .5px; }
   .plat-text { min-width: 0; flex: 1; }
   .plat-text b { display: block; font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -155,36 +237,37 @@
   .field .row { display: flex; gap: 8px; }
   .field .row input { flex: 1; }
   .note { margin-top: 12px; font-size: 12px; color: var(--dim); }
-  .toggles { display: flex; flex-wrap: wrap; gap: 10px 22px; margin-top: 20px; padding-top: 18px; border-top: 1px solid rgba(255, 255, 255, .07); }
+  .toggles { display: flex; flex-wrap: wrap; gap: 10px 22px; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--divider); }
   .toggle { display: inline-flex; align-items: center; gap: 9px; font-size: 13px; color: var(--sub); cursor: pointer; }
 
   .badge { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 6px; font-size: 11px; }
-  .badge.on { color: var(--ok); background: rgba(74, 222, 128, .12); }
-  .badge.off { color: var(--dim); background: rgba(255, 255, 255, .06); }
-  .badge.warn { color: var(--warn); background: rgba(251, 191, 36, .12); }
+  .badge.on { color: var(--ok); background: var(--ok-bg); }
+  .badge.off { color: var(--dim); background: var(--fill); }
+  .badge.warn { color: var(--warn); background: var(--warn-bg); }
 
   /* ---------- 保存条 ---------- */
-  .savebar { position: fixed; z-index: 20; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 10px 12px 10px 18px; border-radius: 14px; background: rgba(20, 27, 52, .92); border: 1px solid var(--line-strong); box-shadow: 0 18px 44px rgba(4, 8, 24, .6); backdrop-filter: blur(16px); font-size: 13px; }
+  .savebar { position: fixed; z-index: 20; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 10px 12px 10px 18px; border-radius: 14px; background: var(--overlay); border: 1px solid var(--line-strong); box-shadow: var(--shadow-sm); backdrop-filter: blur(16px); font-size: 13px; }
   .savebar .msg { display: flex; align-items: center; gap: 8px; color: var(--sub); }
   .savebar .msg b { color: var(--text); font-weight: 500; }
 
-  .toast { position: fixed; z-index: 30; right: 24px; bottom: 24px; padding: 11px 18px; border-radius: 12px; font-size: 13px; color: #fff; background: rgba(20, 27, 52, .95); border: 1px solid var(--line-strong); box-shadow: 0 16px 40px rgba(4, 8, 24, .55); opacity: 0; transform: translateY(8px); transition: .22s; pointer-events: none; }
+  .toast { position: fixed; z-index: 30; right: 24px; bottom: 24px; padding: 11px 18px; border-radius: 12px; font-size: 13px; color: var(--on-overlay); background: var(--overlay); border: 1px solid var(--line-strong); box-shadow: var(--shadow-sm); opacity: 0; transform: translateY(8px); transition: .22s; pointer-events: none; }
   .toast.show { opacity: 1; transform: translateY(0); }
-  .toast.ok { border-color: rgba(74, 222, 128, .4); }
-  .toast.bad { border-color: rgba(251, 113, 133, .45); }
+  .toast.ok { border-color: var(--ok-line); }
+  .toast.bad { border-color: var(--danger-line); }
 
   @media (max-width: 900px) {
-    .app { grid-template-columns: 1fr; }
-    .side { position: static; height: auto; flex-direction: row; flex-wrap: wrap; row-gap: 6px; align-items: center; gap: 10px; overflow: visible; padding: 10px 14px; border-right: 0; border-bottom: 1px solid var(--line); }
+    .app { grid-template-columns: minmax(0, 1fr); }
+    .side { position: static; height: auto; min-width: 0; flex-direction: row; flex-wrap: wrap; row-gap: 6px; align-items: center; gap: 10px; overflow: visible; padding: 10px 14px; border-right: 0; border-bottom: 1px solid var(--line); }
     .brand { flex: 0 0 auto; }
     .brand svg { width: 26px; height: 26px; }
     .brand b, .brand small { display: none; }
-    .nav { order: 3; width: 100%; flex-direction: row; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+    .nav { order: 3; width: 100%; min-width: 0; flex-direction: row; gap: 2px; overflow-x: auto; scrollbar-width: none; }
     .nav::-webkit-scrollbar { display: none; }
     .nav a { flex: 0 0 auto; white-space: nowrap; padding: 6px 10px; font-size: 12.5px; }
     .nav a .ico { display: none; }
     .side-foot { margin: 0 0 0 auto; flex-direction: row; align-items: center; flex: 0 0 auto; }
     .side-foot button { white-space: nowrap; padding: 6px 12px; font-size: 12.5px; }
+    .side-foot .theme-pick button { width: 30px; height: 27px; padding: 0; }
     .health { display: none; }
     .main { padding: 20px 16px 130px; }
     .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -208,10 +291,10 @@
       </linearGradient></defs>
     </svg>
     <h1>管理后台</h1>
-    <p>输入管理密码进入。默认 12 小时内免登录。</p>
+    <p>管理员鉴权 · 会话有效期 12 小时</p>
     <div class="pwd-row">
       <input id="password" type="password" placeholder="管理密码" autocomplete="current-password" aria-label="管理密码">
-      <button type="submit" id="loginBtn">进入</button>
+      <button type="submit" id="loginBtn">登录</button>
     </div>
     <div class="login-msg" id="loginMsg"></div>
   </form>
@@ -238,28 +321,39 @@
       </a>
       <a href="#sec-platforms">
         <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg>
-        <span>平台开关</span>
+        <span>平台启用</span>
       </a>
       <a href="#sec-limits">
         <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h3M13 17h7"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>
-        <span>限额与超时</span>
+        <span>解析限额</span>
       </a>
       <a href="#sec-network">
         <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.4 3 2.4 15 0 18M12 3c-2.4 3-2.4 15 0 18"/></svg>
-        <span>出网与密钥</span>
+        <span>网络与签名</span>
       </a>
       <a href="#sec-cookies">
         <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8M17 4l3 3"/></svg>
-        <span>登录态</span>
+        <span>站点 Cookie</span>
       </a>
       <a href="#sec-code">
         <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 7-5 5 5 5M15 7l5 5-5 5"/></svg>
-        <span>自定义代码</span>
+        <span>代码注入</span>
       </a>
     </nav>
 
     <div class="side-foot">
-      <div class="health"><i class="led" id="led"></i><span id="healthText">检测中</span></div>
+      <div class="health"><i class="led" id="led"></i><span id="healthText">连接中</span></div>
+      <div class="theme-pick" role="group" aria-label="界面主题">
+        <button type="button" data-theme-mode="auto" title="跟随系统" aria-label="跟随系统">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+        </button>
+        <button type="button" data-theme-mode="light" title="浅色" aria-label="浅色">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        </button>
+        <button type="button" data-theme-mode="dark" title="深色" aria-label="深色">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z"/></svg>
+        </button>
+      </div>
       <button class="ghost" id="logoutBtn">退出登录</button>
     </div>
   </aside>
@@ -268,17 +362,17 @@
     <div class="topbar">
       <div>
         <h1>配置管理</h1>
-        <p>保存后立即生效，写入 <code>data/admin-config.json</code>，重启也保留。</p>
+        <p>热加载生效，持久化至 <code>data/admin-config.json</code></p>
       </div>
       <div class="topbar-actions">
         <button class="ghost" id="refreshBtn">刷新</button>
-        <button id="saveBtn" disabled>保存并生效</button>
+        <button id="saveBtn" disabled>应用配置</button>
       </div>
     </div>
 
     <section class="panel" id="sec-overview">
       <div class="panel-head">
-        <div><h2>运行状态</h2><p>进程启动至今的实时数据，刷新按钮可更新。</p></div>
+        <div><h2>运行状态</h2><p>进程级指标，实时采样</p></div>
       </div>
       <div class="kpis" id="kpis"></div>
       <div class="meta" id="meta"></div>
@@ -286,7 +380,7 @@
 
     <section class="panel" id="sec-platforms">
       <div class="panel-head">
-        <div><h2>平台开关</h2><p>关掉的平台不再接受解析请求，前端也不会展示。</p></div>
+        <div><h2>平台启用</h2><p>未启用的平台拒绝解析请求</p></div>
         <span class="badge off" id="platCount">0 / 0</span>
       </div>
       <div class="plats" id="platforms"></div>
@@ -294,40 +388,40 @@
 
     <section class="panel" id="sec-limits">
       <div class="panel-head">
-        <div><h2>限额与超时</h2><p>数值填 0 表示不限制。超出限额的内容会被拒绝解析。</p></div>
+        <div><h2>解析限额</h2><p>0 = 无限制；超限请求拒绝解析</p></div>
       </div>
       <div class="fields">
-        <div class="field"><label>单文件上限 <code>MAX_SIZE_MB</code></label>
+        <div class="field"><label>单文件大小上限 <code>MAX_SIZE_MB</code></label>
           <div class="with-unit"><input id="MAX_SIZE_MB" type="number" min="0" inputmode="numeric"><i>MB</i></div></div>
-        <div class="field"><label>时长上限 <code>MAX_DURATION_SEC</code></label>
+        <div class="field"><label>媒体时长上限 <code>MAX_DURATION_SEC</code></label>
           <div class="with-unit"><input id="MAX_DURATION_SEC" type="number" min="0" inputmode="numeric"><i>秒</i></div></div>
-        <div class="field"><label>清晰度上限 <code>MAX_HEIGHT</code></label>
+        <div class="field"><label>分辨率上限 <code>MAX_HEIGHT</code></label>
           <div class="with-unit"><input id="MAX_HEIGHT" type="number" min="0" inputmode="numeric"><i>P</i></div></div>
-        <div class="field"><label>图集最多 <code>MAX_IMAGES</code></label>
+        <div class="field"><label>图集数量上限 <code>MAX_IMAGES</code></label>
           <div class="with-unit"><input id="MAX_IMAGES" type="number" min="0" inputmode="numeric"><i>张</i></div></div>
-        <div class="field"><label>请求超时 <code>REQUEST_TIMEOUT</code></label>
+        <div class="field"><label>上游请求超时 <code>REQUEST_TIMEOUT</code></label>
           <div class="with-unit"><input id="REQUEST_TIMEOUT" type="number" min="1" inputmode="numeric"><i>秒</i></div></div>
-        <div class="field"><label>下载链接有效期 <code>SIGN_TTL</code></label>
+        <div class="field"><label>下载签名有效期 <code>SIGN_TTL</code></label>
           <div class="with-unit"><input id="SIGN_TTL" type="number" min="60" inputmode="numeric"><i>秒</i></div></div>
       </div>
       <div class="toggles">
-        <label class="toggle"><span class="switch"><input id="DOWNLOAD_ENABLED" type="checkbox"><i></i></span>允许下载</label>
-        <label class="toggle"><span class="switch"><input id="TRUST_SYSTEM_PROXY" type="checkbox"><i></i></span>继承系统代理</label>
-        <label class="toggle"><span class="switch"><input id="INSECURE_TLS" type="checkbox"><i></i></span>跳过证书校验</label>
+        <label class="toggle"><span class="switch"><input id="DOWNLOAD_ENABLED" type="checkbox"><i></i></span>启用下载通道</label>
+        <label class="toggle"><span class="switch"><input id="TRUST_SYSTEM_PROXY" type="checkbox"><i></i></span>沿用系统代理</label>
+        <label class="toggle"><span class="switch"><input id="INSECURE_TLS" type="checkbox"><i></i></span>跳过 TLS 证书校验</label>
       </div>
     </section>
 
     <section class="panel" id="sec-network">
       <div class="panel-head">
-        <div><h2>出网与密钥</h2><p>改代理会重建出网客户端。密钥用于签名下载链接。</p></div>
+        <div><h2>网络与签名</h2><p>变更后重建上游连接池</p></div>
       </div>
       <div class="fields">
-        <div class="field"><label>代理地址 <code>PROXY</code></label>
-          <input id="PROXY" type="text" placeholder="http://127.0.0.1:7890 或 socks5://127.0.0.1:1080" spellcheck="false"></div>
+        <div class="field"><label>出站代理 <code>PROXY</code></label>
+          <input id="PROXY" type="text" placeholder="http://127.0.0.1:7890 / socks5://127.0.0.1:1080" spellcheck="false"></div>
         <div class="field"><label>下载签名密钥 <code>SIGN_SECRET</code></label>
           <div class="row">
-            <input id="SIGN_SECRET" type="password" placeholder="留空保持不变" autocomplete="off">
-            <button type="button" class="ghost" id="regenBtn">重新生成</button>
+            <input id="SIGN_SECRET" type="password" placeholder="留空则不修改" autocomplete="off">
+            <button type="button" class="ghost" id="regenBtn">轮换</button>
           </div>
         </div>
       </div>
@@ -336,43 +430,43 @@
 
     <section class="panel" id="sec-cookies">
       <div class="panel-head">
-        <div><h2>登录态 Cookie</h2><p>部分站点需要登录才能拿到完整清晰度。留空表示保持原值。</p></div>
+        <div><h2>站点 Cookie</h2><p>用于提升可解析分辨率上限；留空不覆盖现有值</p></div>
       </div>
       <div class="fields" id="cookieFields"></div>
     </section>
 
     <section class="panel" id="sec-code">
       <div class="panel-head">
-        <div><h2>自定义代码</h2><p>原样插进首页。留空就不注入，保存后刷新首页即可生效。</p></div>
+        <div><h2>代码注入</h2><p>原文写入首页 HTML；留空则不注入</p></div>
       </div>
 
       <div class="code-block">
         <div class="code-head">
-          <label for="HEAD_CODE">头部代码，插在 <code>&lt;/head&gt;</code> 之前</label>
-          <span class="count" id="HEAD_CODE_count">0 字符</span>
+          <label for="HEAD_CODE">头部注入点 <code>&lt;/head&gt;</code> 前</label>
+          <span class="count" id="HEAD_CODE_count">未配置</span>
         </div>
-        <textarea id="HEAD_CODE" spellcheck="false" wrap="off" placeholder="Google AdSense 给的 &lt;script async src=&quot;...adsbygoogle.js?client=ca-pub-...&quot;&gt; 整段粘这里"></textarea>
+        <textarea id="HEAD_CODE" spellcheck="false" wrap="off" placeholder="&lt;script async src=&quot;https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-XXXXXXXXXXXXXXXX&quot; crossorigin=&quot;anonymous&quot;&gt;&lt;/script&gt;"></textarea>
       </div>
 
       <div class="code-block">
         <div class="code-head">
-          <label for="BODY_CODE">底部代码，插在 <code>&lt;/body&gt;</code> 之前</label>
-          <span class="count" id="BODY_CODE_count">0 字符</span>
+          <label for="BODY_CODE">尾部注入点 <code>&lt;/body&gt;</code> 前</label>
+          <span class="count" id="BODY_CODE_count">未配置</span>
         </div>
-        <textarea id="BODY_CODE" spellcheck="false" wrap="off" placeholder="广告位、统计脚本、客服组件之类放这里，例如 &lt;ins class=&quot;adsbygoogle&quot;&gt;"></textarea>
+        <textarea id="BODY_CODE" spellcheck="false" wrap="off" placeholder="&lt;ins class=&quot;adsbygoogle&quot; style=&quot;display:block&quot; data-ad-client=&quot;ca-pub-XXXXXXXXXXXXXXXX&quot; data-ad-slot=&quot;0000000000&quot;&gt;&lt;/ins&gt;"></textarea>
       </div>
 
       <div class="warnbar">
-        <span>这段代码会原样嵌进首页并被执行，等同于你亲手改页面源码。只放自己信得过的脚本，不确定的先别存。</span>
+        <span>注入内容按原文执行，等效于直接修改页面源码。仅接受可信来源。</span>
       </div>
     </section>
   </main>
 </div>
 
 <div class="savebar" id="savebar" hidden>
-  <span class="msg"><span class="led" style="background:var(--warn);box-shadow:0 0 0 3px rgba(251,191,36,.18)"></span><b>有未保存的改动</b></span>
-  <button class="ghost" id="discardBtn">放弃</button>
-  <button id="saveBtn2">保存并生效</button>
+  <span class="msg"><span class="led" style="background:var(--warn);box-shadow:0 0 0 3px rgba(251,191,36,.18)"></span><b>配置已修改，尚未应用</b></span>
+  <button class="ghost" id="discardBtn">还原</button>
+  <button id="saveBtn2">应用配置</button>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -396,6 +490,19 @@ let baseline = '';
 let toastTimer = null;
 const pendingClear = new Set();
 
+const THEME_KEY = 'l2m-admin-theme';
+let themeMode = 'auto';
+
+function applyTheme(mode) {
+  themeMode = mode;
+  const dark = mode === 'dark' || (mode === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.querySelectorAll('[data-theme-mode]').forEach(btn => {
+    btn.classList.toggle('on', btn.dataset.themeMode === mode);
+  });
+  try { localStorage.setItem(THEME_KEY, mode); } catch (_) {}
+}
+
 const $ = id => document.getElementById(id);
 
 function toast(message, kind) {
@@ -410,7 +517,7 @@ async function api(url, options) {
   const response = await fetch(url, options);
   const payload = await response.json().catch(() => ({}));
   if (response.status === 401) {
-    showLogin('登录已过期，请重新登录');
+    showLogin('会话已过期，请重新登录');
     throw new Error('unauthorized');
   }
   return { response, payload };
@@ -463,7 +570,7 @@ function syncDirty() {
 function updateCodeCount(id) {
   const value = $(id).value;
   const label = $(id + '_count');
-  if (!value) { label.textContent = '未填写'; return; }
+  if (!value) { label.textContent = '未配置'; return; }
   const lines = value.split('\n').length;
   label.textContent = value.length + ' 字符 · ' + lines + ' 行';
 }
@@ -544,13 +651,13 @@ function renderCookies(flags) {
     input.type = 'password';
     input.autocomplete = 'off';
     input.spellcheck = false;
-    input.placeholder = flags[flag] ? '已设置，留空保持不变' : '未设置';
+    input.placeholder = flags[flag] ? '已配置，留空则不修改' : '未配置';
     input.addEventListener('input', syncDirty);
 
     const clearBtn = document.createElement('button');
     clearBtn.type = 'button';
     clearBtn.className = 'ghost tiny';
-    clearBtn.textContent = '清空';
+    clearBtn.textContent = '清除';
     clearBtn.addEventListener('click', () => toggleClear(key, flags[flag], input, clearBtn, state));
 
     row.appendChild(input);
@@ -567,16 +674,16 @@ function paintCookieState(key, hasValue, input, clearBtn, state) {
   const clearing = pendingClear.has(key);
   if (clearing) {
     state.className = 'badge warn';
-    state.textContent = '待清空';
+    state.textContent = '待清除';
     clearBtn.textContent = '撤销';
   } else if (hasValue || input.value.trim() !== '') {
     state.className = 'badge on';
-    state.textContent = '已设置';
-    clearBtn.textContent = '清空';
+    state.textContent = '已配置';
+    clearBtn.textContent = '清除';
   } else {
     state.className = 'badge off';
-    state.textContent = '未设置';
-    clearBtn.textContent = '清空';
+    state.textContent = '未配置';
+    clearBtn.textContent = '清除';
   }
 }
 
@@ -605,7 +712,7 @@ function renderStatus(data) {
     '<div><span>' + esc(label) + '</span><b title="' + esc(value) + '">' + esc(value) + '</b></div>'
   ).join('');
   $('led').className = 'led';
-  $('healthText').textContent = '服务正常';
+  $('healthText').textContent = '运行中';
 }
 
 function prettyUptime(seconds) {
@@ -644,14 +751,14 @@ async function loadConfig() {
   BOOL_FIELDS.forEach(key => { $(key).checked = values[key] === 'true'; });
   $('PROXY').value = values.PROXY || '';
   $('SIGN_SECRET').value = '';
-  $('SIGN_SECRET').placeholder = flags.has_sign_secret ? '已设置，留空保持不变' : '留空则启动时随机生成';
+  $('SIGN_SECRET').placeholder = flags.has_sign_secret ? '已配置，留空则不修改' : '留空则启动时自动生成';
   $('HEAD_CODE').value = values.HEAD_CODE || '';
   $('BODY_CODE').value = values.BODY_CODE || '';
   updateCodeCount('HEAD_CODE');
   updateCodeCount('BODY_CODE');
   $('proxyNote').textContent = values.PROXY
-    ? '当前走代理，改完保存后立即重建出网客户端。'
-    : '当前直连。YouTube / X / GitHub 通常需要代理。';
+    ? '出站：经代理'
+    : '出站：直连（YouTube / X / GitHub 需代理）';
 
   pendingClear.clear();
   renderCookies(flags);
@@ -672,7 +779,7 @@ async function loadStatus() {
 async function login(event) {
   if (event) event.preventDefault();
   const password = $('password').value;
-  if (!password) { setLoginMsg('先填密码'); return; }
+  if (!password) { setLoginMsg('请输入管理密码'); return; }
   const btn = $('loginBtn');
   btn.disabled = true;
   btn.textContent = '验证中';
@@ -683,7 +790,7 @@ async function login(event) {
       body: JSON.stringify({ password }),
     });
     if (!payload.success) {
-      setLoginMsg(payload.message || '登录失败', payload.hint);
+      setLoginMsg(payload.message || '鉴权失败', payload.hint);
       return;
     }
     $('password').value = '';
@@ -691,10 +798,10 @@ async function login(event) {
     showApp();
     await loadAll();
   } catch (error) {
-    if (error.message !== 'unauthorized') setLoginMsg('连不上服务，检查是否启动');
+    if (error.message !== 'unauthorized') setLoginMsg('服务不可达');
   } finally {
     btn.disabled = false;
-    btn.textContent = '进入';
+    btn.textContent = '登录';
   }
 }
 
@@ -714,13 +821,13 @@ async function save() {
       body: JSON.stringify({ values, clear }),
     });
     if (!payload.success) {
-      toast(payload.message || '保存失败', 'bad');
+      toast(payload.message || '配置应用失败', 'bad');
       return;
     }
-    toast('已保存并生效', 'ok');
+    toast('配置已应用', 'ok');
     await loadAll();
   } catch (error) {
-    if (error.message !== 'unauthorized') toast('保存失败', 'bad');
+    if (error.message !== 'unauthorized') toast('配置应用失败', 'bad');
   } finally {
     $('saveBtn2').disabled = false;
     syncDirty();
@@ -761,13 +868,13 @@ $('discardBtn').addEventListener('click', discard);
 $('logoutBtn').addEventListener('click', logout);
 $('refreshBtn').addEventListener('click', async () => {
   await loadAll();
-  toast('已刷新', 'ok');
+  toast('状态已刷新', 'ok');
 });
 $('regenBtn').addEventListener('click', () => {
   $('SIGN_SECRET').value = '__generate__';
   $('SIGN_SECRET').type = 'text';
   syncDirty();
-  toast('保存后会生成新密钥');
+  toast('应用后轮换签名密钥');
 });
 document.addEventListener('input', event => {
   if (!event.target.matches('input, textarea')) return;
@@ -777,6 +884,14 @@ document.addEventListener('input', event => {
 document.addEventListener('change', event => {
   if (event.target.matches('input, textarea')) syncDirty();
 });
+document.querySelectorAll('[data-theme-mode]').forEach(btn => {
+  btn.addEventListener('click', () => applyTheme(btn.dataset.themeMode));
+});
+const colorScheme = matchMedia('(prefers-color-scheme: dark)');
+if (colorScheme.addEventListener) {
+  colorScheme.addEventListener('change', () => { if (themeMode === 'auto') applyTheme('auto'); });
+}
+
 document.addEventListener('keydown', event => {
   if ((event.ctrlKey || event.metaKey) && event.key === 's') {
     event.preventDefault();
@@ -791,6 +906,9 @@ window.addEventListener('beforeunload', event => {
 });
 
 (async () => {
+  let saved = 'auto';
+  try { saved = localStorage.getItem(THEME_KEY) || 'dark'; } catch (_) {}
+  applyTheme(saved);
   initScrollSpy();
   // 首次访问本来就没有会话，这里直接看状态码，别弹「登录已过期」。
   try {
@@ -801,7 +919,7 @@ window.addEventListener('beforeunload', event => {
       return;
     }
   } catch (error) {
-    showLogin('连不上服务，检查是否启动');
+    showLogin('服务不可达');
     return;
   }
   showLogin('');
