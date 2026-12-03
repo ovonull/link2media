@@ -61,7 +61,7 @@ func (p *YtDlpParser) Parse(ctx context.Context, rawURL string, client *http.Cli
 	items, warning := pickYTItems(info.Formats, settings, ffmpegReady)
 	if len(items) == 0 && info.URL != "" {
 		items = []core.MediaItem{{
-			URL: info.URL, Quality: util.QualityLabel(info.Height, ""), Height: info.Height,
+			URL: info.URL, Kind: "video", Quality: util.QualityLabel(info.Height, ""), Height: info.Height,
 			Ext:  firstNonEmpty(info.Ext, "mp4"),
 			Size: firstNonZero(info.Formats),
 		}}
@@ -232,7 +232,7 @@ func pickYTItems(formats []map[string]any, settings config.Settings, ffmpegReady
 		}
 		seen[height] = true
 		items = append(items, core.MediaItem{
-			URL: str(item["url"]), Quality: util.QualityLabel(height, str(item["format_note"])),
+			URL: str(item["url"]), Kind: "video", Quality: util.QualityLabel(height, str(item["format_note"])),
 			Height: height, Ext: firstNonEmpty(str(item["ext"]), "mp4"),
 			Size: firstNonZeroFormat(item),
 		})

@@ -140,3 +140,19 @@ func TestYoutubeCookiePathPrefersString(t *testing.T) {
 		t.Fatalf("应回退到手动文件路径：%s", got)
 	}
 }
+
+func TestPickYTItemsSetsVideoKind(t *testing.T) {
+	formats := []map[string]any{
+		{"url": "https://cdn/video.mp4", "height": 720, "vcodec": "avc1", "acodec": "mp4a", "ext": "mp4"},
+	}
+	settings := config.Settings{MaxHeight: 1080, MaxSizeMB: 0}
+	items, warning := pickYTItems(formats, settings, true)
+	if warning != "" || len(items) == 0 {
+		t.Fatalf("没取到格式：%s", warning)
+	}
+	for _, item := range items {
+		if item.Kind != "video" {
+			t.Fatalf("yt-dlp 结果必须标为 video，否则前端过滤掉：%q", item.Kind)
+		}
+	}
+}
