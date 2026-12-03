@@ -337,7 +337,7 @@
       </a>
       <a href="#sec-code">
         <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 7-5 5 5 5M15 7l5 5-5 5"/></svg>
-        <span>代码注入</span>
+        <span>自定义代码</span>
       </a>
     </nav>
 
@@ -443,23 +443,23 @@
 
     <section class="panel" id="sec-code">
       <div class="panel-head">
-        <div><h2>代码注入</h2><p>原文写入首页 HTML；留空则不注入</p></div>
+        <div><h2>自定义代码</h2><p>按原文写入首页 HTML；留空则不生效</p></div>
       </div>
 
       <div class="code-block">
         <div class="code-head">
-          <label for="HEAD_CODE">头部注入点 <code>&lt;/head&gt;</code> 前</label>
+          <label for="HEAD_CODE">头部代码 <code>&lt;/head&gt;</code> 前</label>
           <span class="count" id="HEAD_CODE_count">未配置</span>
         </div>
-        <textarea id="HEAD_CODE" spellcheck="false" wrap="off" placeholder="&lt;script async src=&quot;https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-XXXXXXXXXXXXXXXX&quot; crossorigin=&quot;anonymous&quot;&gt;&lt;/script&gt;"></textarea>
+        <textarea id="HEAD_CODE" spellcheck="false" wrap="off" placeholder="&lt;script&gt;...&lt;/script&gt;"></textarea>
       </div>
 
       <div class="code-block">
         <div class="code-head">
-          <label for="BODY_CODE">尾部注入点 <code>&lt;/body&gt;</code> 前</label>
+          <label for="BODY_CODE">底部代码 <code>&lt;/body&gt;</code> 前</label>
           <span class="count" id="BODY_CODE_count">未配置</span>
         </div>
-        <textarea id="BODY_CODE" spellcheck="false" wrap="off" placeholder="&lt;ins class=&quot;adsbygoogle&quot; style=&quot;display:block&quot; data-ad-client=&quot;ca-pub-XXXXXXXXXXXXXXXX&quot; data-ad-slot=&quot;0000000000&quot;&gt;&lt;/ins&gt;"></textarea>
+        <textarea id="BODY_CODE" spellcheck="false" wrap="off" placeholder="&lt;div&gt;...&lt;/div&gt;"></textarea>
       </div>
 
       <div class="warnbar">
