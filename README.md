@@ -73,7 +73,7 @@ ADMIN_SESSION_SECRET=随机字符串
 
 改完配置要重启服务才生效。判断有没有读到，最省事的办法是 `curl 服务地址/api/config`，返回里的 `admin_enabled` 就是答案。
 
-后台可以改平台启用、解析限额、出站代理、站点 Cookie、签名密钥、自定义代码。保存后写入 `data/admin-config.json`，立即生效，重启后保留。容器版已经把 `data` 挂成了卷，重建容器不会丢。
+后台可以改平台启用、解析限额、出站代理、站点 Cookie、签名密钥、自定义代码。保存后写入 `data/admin-config.json`，立即生效，重启后保留。容器版把当前目录的 `data` 挂到 `/app/data`，配置存在 compose 文件同目录，重建容器不会丢。
 
 配置优先级：进程环境变量 > `data/admin-config.json` > `.env` > 默认值。用 Docker 注入的环境变量不会被后台覆盖。Cookie 和签名密钥在页面里不回显明文，留空表示保持不变。
 

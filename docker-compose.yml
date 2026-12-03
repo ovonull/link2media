@@ -23,11 +23,10 @@ services:
       # XHS_COOKIE: ""
       # WEIBO_COOKIE: ""
       # ZHIHU_COOKIE: ""
+      # YOUTUBE_COOKIE: ""
       # SIGN_SECRET: "换成一个随机字符串"
       # PROXY: "http://host.docker.internal:7890"
     volumes:
-      # 后台改的配置存在这里，不挂卷容器重建就丢。
-      - link2media-data:/app/data
-
-volumes:
-  link2media-data:
+      # 后台配置存这里。用当前目录的 bind mount，
+      # 换目录或换 compose 项目名都不会丢。
+      - ./data:/app/data
