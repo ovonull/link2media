@@ -46,6 +46,19 @@ func HeadersFor(platform string, settings config.Settings) map[string]string {
 			"User-Agent": core.DesktopUA, "Referer": "https://www.xiaohongshu.com/",
 			"Cookie": settings.XHSCookie,
 		}
+	case "youtube":
+		// yt-dlp 取到的 CDN 地址与导出 Cookie 的浏览器会话绑定，
+		// 下载时缺 Cookie 会被源站拒绝，播放器表现为 code 4。
+		headers = map[string]string{
+			"User-Agent": core.DesktopUA, "Referer": "https://www.youtube.com/",
+		}
+		if cookie := settings.YouTubeCookie; cookie != "" {
+			headers["Cookie"] = cookie
+		}
+	case "twitter":
+		headers = map[string]string{
+			"User-Agent": core.DesktopUA, "Referer": "https://x.com/",
+		}
 	default:
 		headers = map[string]string{
 			"User-Agent": core.DesktopUA, "Referer": "https://www.google.com/",

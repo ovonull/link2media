@@ -118,3 +118,19 @@ func TestStreamRejectsPrivateInitialURL(t *testing.T) {
 		t.Fatalf("内网原始地址必须拒绝：%v", err)
 	}
 }
+
+func TestHeadersForYouTubeCarriesCookie(t *testing.T) {
+	settings := config.Settings{YouTubeCookie: "VISITOR_INFO1_LIVE=abc"}
+	headers := HeadersFor("youtube", settings)
+	if headers["Cookie"] != "VISITOR_INFO1_LIVE=abc" {
+		t.Fatalf("YouTube 下载请求必须带 Cookie：%v", headers)
+	}
+	if headers["Referer"] != "https://www.youtube.com/" {
+		t.Fatalf("Referer 不对：%v", headers)
+	}
+
+	headers = HeadersFor("twitter", settings)
+	if headers["Cookie"] != "" || headers["Referer"] != "https://x.com/" {
+		t.Fatalf("X 不应带 YouTube Cookie：%v", headers)
+	}
+}

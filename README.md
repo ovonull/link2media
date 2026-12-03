@@ -130,10 +130,10 @@ go test ./...
 | 变量 | 默认 | 说明 |
 |---|---|---|
 | `PORT` | 8090 | 监听端口 |
-| `MAX_SIZE_MB` | 200 | 单文件上限，0 不限 |
-| `MAX_DURATION_SEC` | 900 | 时长上限，0 不限 |
+| `MAX_SIZE_MB` | 0 | 单文件上限，0 不限 |
+| `MAX_DURATION_SEC` | 0 | 时长上限，0 不限 |
 | `MAX_HEIGHT` | 2160 | 清晰度上限，0 不限 |
-| `MAX_IMAGES` | 5 | 图集张数，0 不限 |
+| `MAX_IMAGES` | 0 | 图集张数，0 不限 |
 | `PROXY` | 空 | 出网代理，支持 http / socks5 |
 | `SIGN_SECRET` | 随机 | 下载签名密钥 |
 | `YTDLP_BIN` | `bin/` 下的独立二进制 | yt-dlp 可执行文件路径 |

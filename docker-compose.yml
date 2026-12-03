@@ -10,9 +10,9 @@ services:
       TZ: Asia/Shanghai
       HOST: 0.0.0.0
       PORT: "8090"
-      MAX_SIZE_MB: "200"
-      MAX_DURATION_SEC: "900"
-      MAX_IMAGES: "5"
+      MAX_SIZE_MB: "0"
+      MAX_DURATION_SEC: "0"
+      MAX_IMAGES: "0"
       MAX_HEIGHT: "2160"
       YTDLP_BIN: /app/yt-dlp
       # 后台密码要在这里传进容器。只写在同目录的 .env 里，容器读不到。

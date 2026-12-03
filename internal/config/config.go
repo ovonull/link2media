@@ -104,10 +104,10 @@ func Load() Settings {
 	}
 
 	return Settings{
-		MaxSizeMB:          getInt("MAX_SIZE_MB", 200),
-		MaxDurationSec:     getInt("MAX_DURATION_SEC", 900),
+		MaxSizeMB:          getInt("MAX_SIZE_MB", 0),
+		MaxDurationSec:     getInt("MAX_DURATION_SEC", 0),
 		MaxHeight:          getInt("MAX_HEIGHT", 2160),
-		MaxImages:          getInt("MAX_IMAGES", 5),
+		MaxImages:          getInt("MAX_IMAGES", 0),
 		RequestTimeout:     getInt("REQUEST_TIMEOUT", 20),
 		Proxy:              get("PROXY", ""),
 		DownloadEnabled:    getBool("DOWNLOAD_ENABLED", true),
