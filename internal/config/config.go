@@ -13,32 +13,34 @@ import (
 )
 
 type Settings struct {
-	MaxSizeMB       int
-	MaxDurationSec  int
-	MaxHeight       int
-	MaxImages       int
-	RequestTimeout  int
-	Proxy           string
-	DownloadEnabled bool
-	SignSecret      string
-	SignTTL         int
-	Platforms       map[string]bool
-	BilibiliCookie  string
-	DouyinCookie    string
-	XHSCookie       string
-	WeiboCookie     string
-	ZhihuCookie     string
-	Host            string
-	Port            int
-	WebDir          string
-	YtDlpBin        string
-	InsecureTLS     bool
-	TrustSysProxy   bool
-	AdminPassword   string
-	AdminSecret     string
-	DataDir         string
-	HeadCode        string
-	BodyCode        string
+	MaxSizeMB          int
+	MaxDurationSec     int
+	MaxHeight          int
+	MaxImages          int
+	RequestTimeout     int
+	Proxy              string
+	DownloadEnabled    bool
+	SignSecret         string
+	SignTTL            int
+	Platforms          map[string]bool
+	BilibiliCookie     string
+	DouyinCookie       string
+	XHSCookie          string
+	WeiboCookie        string
+	ZhihuCookie        string
+	YouTubeCookie      string
+	YouTubeCookiesFile string
+	Host               string
+	Port               int
+	WebDir             string
+	YtDlpBin           string
+	InsecureTLS        bool
+	TrustSysProxy      bool
+	AdminPassword      string
+	AdminSecret        string
+	DataDir            string
+	HeadCode           string
+	BodyCode           string
 }
 
 var defaultPlatforms = []string{
@@ -51,7 +53,7 @@ var editableKeys = []string{
 	"REQUEST_TIMEOUT", "PROXY", "DOWNLOAD_ENABLED", "SIGN_SECRET", "SIGN_TTL",
 	"PLATFORMS", "BILIBILI_COOKIE", "DOUYIN_COOKIE", "XHS_COOKIE",
 	"WEIBO_COOKIE", "ZHIHU_COOKIE", "INSECURE_TLS", "TRUST_SYSTEM_PROXY",
-	"HEAD_CODE", "BODY_CODE",
+	"HEAD_CODE", "BODY_CODE", "YOUTUBE_COOKIE", "YOUTUBE_COOKIES_FILE",
 }
 
 func Load() Settings {
@@ -102,32 +104,34 @@ func Load() Settings {
 	}
 
 	return Settings{
-		MaxSizeMB:       getInt("MAX_SIZE_MB", 200),
-		MaxDurationSec:  getInt("MAX_DURATION_SEC", 900),
-		MaxHeight:       getInt("MAX_HEIGHT", 2160),
-		MaxImages:       getInt("MAX_IMAGES", 5),
-		RequestTimeout:  getInt("REQUEST_TIMEOUT", 20),
-		Proxy:           get("PROXY", ""),
-		DownloadEnabled: getBool("DOWNLOAD_ENABLED", true),
-		SignSecret:      secret,
-		SignTTL:         getInt("SIGN_TTL", 1800),
-		Platforms:       platforms,
-		BilibiliCookie:  get("BILIBILI_COOKIE", ""),
-		DouyinCookie:    get("DOUYIN_COOKIE", ""),
-		XHSCookie:       get("XHS_COOKIE", ""),
-		WeiboCookie:     get("WEIBO_COOKIE", ""),
-		ZhihuCookie:     get("ZHIHU_COOKIE", ""),
-		Host:            env("HOST", "0.0.0.0"),
-		Port:            parseInt(env("PORT", ""), 8090),
-		WebDir:          "web",
-		YtDlpBin:        ytDlpBin,
-		InsecureTLS:     getBool("INSECURE_TLS", false),
-		TrustSysProxy:   getBool("TRUST_SYSTEM_PROXY", false),
-		AdminPassword:   env("ADMIN_PASSWORD", ""),
-		AdminSecret:     adminSecret,
-		DataDir:         "data",
-		HeadCode:        get("HEAD_CODE", ""),
-		BodyCode:        get("BODY_CODE", ""),
+		MaxSizeMB:          getInt("MAX_SIZE_MB", 200),
+		MaxDurationSec:     getInt("MAX_DURATION_SEC", 900),
+		MaxHeight:          getInt("MAX_HEIGHT", 2160),
+		MaxImages:          getInt("MAX_IMAGES", 5),
+		RequestTimeout:     getInt("REQUEST_TIMEOUT", 20),
+		Proxy:              get("PROXY", ""),
+		DownloadEnabled:    getBool("DOWNLOAD_ENABLED", true),
+		SignSecret:         secret,
+		SignTTL:            getInt("SIGN_TTL", 1800),
+		Platforms:          platforms,
+		BilibiliCookie:     get("BILIBILI_COOKIE", ""),
+		DouyinCookie:       get("DOUYIN_COOKIE", ""),
+		XHSCookie:          get("XHS_COOKIE", ""),
+		WeiboCookie:        get("WEIBO_COOKIE", ""),
+		ZhihuCookie:        get("ZHIHU_COOKIE", ""),
+		YouTubeCookie:      get("YOUTUBE_COOKIE", ""),
+		YouTubeCookiesFile: get("YOUTUBE_COOKIES_FILE", "/app/data/youtube-cookies.txt"),
+		Host:               env("HOST", "0.0.0.0"),
+		Port:               parseInt(env("PORT", ""), 8090),
+		WebDir:             "web",
+		YtDlpBin:           ytDlpBin,
+		InsecureTLS:        getBool("INSECURE_TLS", false),
+		TrustSysProxy:      getBool("TRUST_SYSTEM_PROXY", false),
+		AdminPassword:      env("ADMIN_PASSWORD", ""),
+		AdminSecret:        adminSecret,
+		DataDir:            "data",
+		HeadCode:           get("HEAD_CODE", ""),
+		BodyCode:           get("BODY_CODE", ""),
 	}
 }
 
@@ -196,25 +200,27 @@ func loadOverrides(path string) map[string]string {
 // EditableValues 返回后台可编辑的键值，空值表示未设置。
 func (s Settings) EditableValues() map[string]string {
 	values := map[string]string{
-		"MAX_SIZE_MB":        strconv.Itoa(s.MaxSizeMB),
-		"MAX_DURATION_SEC":   strconv.Itoa(s.MaxDurationSec),
-		"MAX_HEIGHT":         strconv.Itoa(s.MaxHeight),
-		"MAX_IMAGES":         strconv.Itoa(s.MaxImages),
-		"REQUEST_TIMEOUT":    strconv.Itoa(s.RequestTimeout),
-		"PROXY":              s.Proxy,
-		"DOWNLOAD_ENABLED":   boolText(s.DownloadEnabled),
-		"SIGN_SECRET":        s.SignSecret,
-		"SIGN_TTL":           strconv.Itoa(s.SignTTL),
-		"PLATFORMS":          strings.Join(s.platformList(), ","),
-		"BILIBILI_COOKIE":    s.BilibiliCookie,
-		"DOUYIN_COOKIE":      s.DouyinCookie,
-		"XHS_COOKIE":         s.XHSCookie,
-		"WEIBO_COOKIE":       s.WeiboCookie,
-		"ZHIHU_COOKIE":       s.ZhihuCookie,
-		"INSECURE_TLS":       boolText(s.InsecureTLS),
-		"TRUST_SYSTEM_PROXY": boolText(s.TrustSysProxy),
-		"HEAD_CODE":          s.HeadCode,
-		"BODY_CODE":          s.BodyCode,
+		"MAX_SIZE_MB":          strconv.Itoa(s.MaxSizeMB),
+		"MAX_DURATION_SEC":     strconv.Itoa(s.MaxDurationSec),
+		"MAX_HEIGHT":           strconv.Itoa(s.MaxHeight),
+		"MAX_IMAGES":           strconv.Itoa(s.MaxImages),
+		"REQUEST_TIMEOUT":      strconv.Itoa(s.RequestTimeout),
+		"PROXY":                s.Proxy,
+		"DOWNLOAD_ENABLED":     boolText(s.DownloadEnabled),
+		"SIGN_SECRET":          s.SignSecret,
+		"SIGN_TTL":             strconv.Itoa(s.SignTTL),
+		"PLATFORMS":            strings.Join(s.platformList(), ","),
+		"BILIBILI_COOKIE":      s.BilibiliCookie,
+		"DOUYIN_COOKIE":        s.DouyinCookie,
+		"XHS_COOKIE":           s.XHSCookie,
+		"WEIBO_COOKIE":         s.WeiboCookie,
+		"ZHIHU_COOKIE":         s.ZhihuCookie,
+		"YOUTUBE_COOKIE":       s.YouTubeCookie,
+		"YOUTUBE_COOKIES_FILE": s.YouTubeCookiesFile,
+		"INSECURE_TLS":         boolText(s.InsecureTLS),
+		"TRUST_SYSTEM_PROXY":   boolText(s.TrustSysProxy),
+		"HEAD_CODE":            s.HeadCode,
+		"BODY_CODE":            s.BodyCode,
 	}
 	return values
 }
@@ -307,6 +313,12 @@ func (s Settings) ApplyEditable(values map[string]string, clearCookies map[strin
 	result.DownloadEnabled = parseBool(value("DOWNLOAD_ENABLED"), s.DownloadEnabled)
 	result.InsecureTLS = parseBool(value("INSECURE_TLS"), s.InsecureTLS)
 	result.TrustSysProxy = parseBool(value("TRUST_SYSTEM_PROXY"), s.TrustSysProxy)
+	if raw, ok := values["YOUTUBE_COOKIE"]; ok {
+		result.YouTubeCookie = strings.TrimSpace(raw)
+	}
+	if raw, ok := values["YOUTUBE_COOKIES_FILE"]; ok {
+		result.YouTubeCookiesFile = strings.TrimSpace(raw)
+	}
 	if secret := value("SIGN_SECRET"); secret != "" {
 		if secret == "__generate__" {
 			result.SignSecret = randomHex(16)

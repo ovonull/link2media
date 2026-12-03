@@ -1,6 +1,9 @@
 package parser
 
 import (
+	"errors"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -11,14 +14,14 @@ import (
 
 func TestFindParser(t *testing.T) {
 	cases := map[string]string{
-		"https://www.bilibili.com/video/BV1xx411c7mD":              "bilibili",
-		"https://www.douyin.com/video/7069543727328398622":        "douyin",
+		"https://www.bilibili.com/video/BV1xx411c7mD":                  "bilibili",
+		"https://www.douyin.com/video/7069543727328398622":             "douyin",
 		"https://www.xiaohongshu.com/explore/6a3c7aa6000000001003e071": "xiaohongshu",
-		"https://youtu.be/abcdefghijk":                            "youtube",
-		"https://x.com/someone/status/1":                          "twitter",
-		"https://weibo.com/1/abc":                                 "weibo",
-		"https://www.zhihu.com/question/1":                        "zhihu",
-		"https://github.com/yt-dlp/yt-dlp":                        "github",
+		"https://youtu.be/abcdefghijk":                                 "youtube",
+		"https://x.com/someone/status/1":                               "twitter",
+		"https://weibo.com/1/abc":                                      "weibo",
+		"https://www.zhihu.com/question/1":                             "zhihu",
+		"https://github.com/yt-dlp/yt-dlp":                             "github",
 	}
 	for rawURL, expected := range cases {
 		item, err := FindParser(rawURL)
@@ -71,4 +74,69 @@ func intsToStrings(values []int) []string {
 		result = append(result, strconv.Itoa(value))
 	}
 	return result
+}
+
+func TestTranslateYtErrorBotDetection(t *testing.T) {
+	err := translateYtError(errors.New("exit status 1"), "Sign in to confirm you're not a bot. Use --cookies", false)
+	platformError, ok := err.(*core.PlatformError)
+	if !ok || platformError.Code != "youtube_cookies" {
+		t.Fatalf("反爬错误没被识别：%v", err)
+	}
+	if !strings.Contains(platformError.Hint, "cookies.txt") {
+		t.Fatalf("提示里没有 cookies 文件说明：%s", platformError.Hint)
+	}
+}
+
+func TestTranslateYtErrorPrivateStillWorks(t *testing.T) {
+	err := translateYtError(errors.New("exit status 1"), "ERROR: This video is private", false)
+	platformError, ok := err.(*core.PlatformError)
+	if !ok || !strings.Contains(platformError.Message, "私密") {
+		t.Fatalf("私密视频判断被破坏：%v", err)
+	}
+}
+
+func TestWriteNetscapeCookies(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "cookies.txt")
+	if err := writeNetscapeCookies(path, " VISITOR_INFO1_LIVE = abc123 ; YSC=xyz; ; broken "); err != nil {
+		t.Fatalf("写 cookies 失败：%v", err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("读 cookies 失败：%v", err)
+	}
+	text := string(data)
+	if !strings.HasPrefix(text, "# Netscape HTTP Cookie File\n") {
+		t.Fatalf("缺少 Netscape 头：%s", text)
+	}
+	if !strings.Contains(text, ".youtube.com\tTRUE\t/\tTRUE\t0\tVISITOR_INFO1_LIVE\tabc123\n") {
+		t.Fatalf("cookie 行格式不对：%s", text)
+	}
+	if !strings.Contains(text, ".youtube.com\tTRUE\t/\tTRUE\t0\tYSC\txyz\n") {
+		t.Fatalf("第二个 cookie 丢失：%s", text)
+	}
+	if strings.Contains(text, "broken") {
+		t.Fatalf("无 value 的项应被跳过：%s", text)
+	}
+}
+
+func TestYoutubeCookiePathPrefersString(t *testing.T) {
+	dir := t.TempDir()
+	settings := config.Settings{DataDir: dir, YouTubeCookie: "A=1"}
+	path := youtubeCookiePath(settings)
+	if path != filepath.Join(dir, "youtube-cookies.txt") {
+		t.Fatalf("路径不对：%s", path)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("文件未生成：%v", err)
+	}
+
+	settings.YouTubeCookie = ""
+	settings.YouTubeCookiesFile = filepath.Join(dir, "manual.txt")
+	if err := os.WriteFile(settings.YouTubeCookiesFile, []byte("# Netscape HTTP Cookie File\n"), 0o600); err != nil {
+		t.Fatalf("写手动文件失败：%v", err)
+	}
+	if got := youtubeCookiePath(settings); got != settings.YouTubeCookiesFile {
+		t.Fatalf("应回退到手动文件路径：%s", got)
+	}
 }

@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -92,7 +94,14 @@ func (p *YtDlpParser) extract(ctx context.Context, rawURL string, settings confi
 		"--socket-timeout", strconv.Itoa(settings.RequestTimeout),
 		"--retries", "2", "--proxy", settings.Proxy,
 	}
-	if cookie := ytCookie(p.key, settings); cookie != "" {
+	// YouTube 只认 Netscape 格式的 cookies 文件。后台填的 Cookie 字符串
+	// 先转成这个文件，再交给 --cookies；没填字符串时读用户挂载的文件。
+	// 容器里没有浏览器，--cookies-from-browser 不可用。
+	if p.key == "youtube" {
+		if path := youtubeCookiePath(settings); path != "" {
+			args = append(args, "--cookies", path)
+		}
+	} else if cookie := ytCookie(p.key, settings); cookie != "" {
 		args = append(args, "--add-header", "Cookie: "+cookie)
 	}
 	args = append(args, rawURL)
@@ -112,6 +121,52 @@ func (p *YtDlpParser) extract(ctx context.Context, rawURL string, settings confi
 		return nil, core.NewError("解析服务返回的数据无法识别", "检查 yt-dlp 版本", "")
 	}
 	return &info, nil
+}
+
+// youtubeCookiePath 返回可供 yt-dlp --cookies 使用的文件路径。
+// 优先把后台填的 Cookie 字符串写成 Netscape 文件；否则用用户配置的文件路径。
+func youtubeCookiePath(settings config.Settings) string {
+	if raw := strings.TrimSpace(settings.YouTubeCookie); raw != "" {
+		dir := strings.TrimSpace(settings.DataDir)
+		if dir == "" {
+			dir = "data"
+		}
+		path := filepath.Join(dir, "youtube-cookies.txt")
+		if err := writeNetscapeCookies(path, raw); err != nil {
+			return ""
+		}
+		return path
+	}
+	if path := strings.TrimSpace(settings.YouTubeCookiesFile); path != "" {
+		if _, err := os.Stat(path); err == nil {
+			return path
+		}
+	}
+	return ""
+}
+
+// writeNetscapeCookies 把 "a=1; b=2" 形式的 Cookie 写成 Netscape 格式。
+// 域名固定为 .youtube.com，覆盖 youtube.com / www.youtube.com / music.youtube.com。
+func writeNetscapeCookies(path, raw string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	var b strings.Builder
+	b.WriteString("# Netscape HTTP Cookie File\n")
+	for _, part := range strings.Split(raw, ";") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		name, value, ok := strings.Cut(part, "=")
+		name = strings.TrimSpace(name)
+		value = strings.TrimSpace(value)
+		if !ok || name == "" {
+			continue
+		}
+		b.WriteString(".youtube.com\tTRUE\t/\tTRUE\t0\t" + name + "\t" + value + "\n")
+	}
+	return os.WriteFile(path, []byte(b.String()), 0o600)
 }
 
 func ytCookie(platform string, settings config.Settings) string {
@@ -221,6 +276,9 @@ func translateYtError(err error, stderr string, hasProxy bool) error {
 		strings.Contains(text, "getaddrinfo")
 	if needProxy && !hasProxy {
 		return core.NewError("该平台在当前网络下无法直连", "在 .env 里配置 PROXY（例如 http://127.0.0.1:7890）后重启服务", "need_proxy")
+	}
+	if strings.Contains(text, "not a bot") || strings.Contains(text, "cookies-from-browser") {
+		return core.NewError("代理 IP 被 YouTube 判定为机器人", "换一个干净的代理出口；或把浏览器导出的 cookies.txt 放进 /app/data 并在后台填写路径", "youtube_cookies")
 	}
 	if strings.Contains(text, "private") || strings.Contains(text, "login") || strings.Contains(text, "sign in") {
 		return core.NewError("该内容需要登录或为私密内容", "配置对应平台的 Cookie 后重试", "")

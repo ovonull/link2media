@@ -433,6 +433,12 @@
         <div><h2>站点 Cookie</h2><p>用于提升可解析分辨率上限；留空不覆盖现有值</p></div>
       </div>
       <div class="fields" id="cookieFields"></div>
+      <div class="fields" style="margin-top:16px">
+        <div class="field"><label>YouTube cookies 文件路径（手动导出时用）</label>
+          <input id="YOUTUBE_COOKIES_FILE" type="text" spellcheck="false" placeholder="/app/data/youtube-cookies.txt">
+        </div>
+      </div>
+      <div class="note">YouTube 被判定为机器人时，在上面填浏览器里的 Cookie 字符串（形如 NAME=value; NAME2=value2），服务端会自动转成 yt-dlp 需要的格式。也可以手动导出 cookies.txt 放进挂载卷，在下面填路径。容器内没有浏览器，不能用 --cookies-from-browser。</div>
     </section>
 
     <section class="panel" id="sec-code">
@@ -478,6 +484,7 @@ const COOKIES = [
   ['XHS_COOKIE', '小红书', 'has_xhs_cookie'],
   ['WEIBO_COOKIE', '微博', 'has_weibo_cookie'],
   ['ZHIHU_COOKIE', '知乎', 'has_zhihu_cookie'],
+  ['YOUTUBE_COOKIE', 'YouTube', 'has_youtube_cookie'],
 ];
 const NUMBER_FIELDS = ['MAX_SIZE_MB', 'MAX_DURATION_SEC', 'MAX_HEIGHT', 'MAX_IMAGES', 'REQUEST_TIMEOUT', 'SIGN_TTL'];
 const BOOL_FIELDS = ['DOWNLOAD_ENABLED', 'TRUST_SYSTEM_PROXY', 'INSECURE_TLS'];
@@ -552,6 +559,7 @@ function collect() {
   BOOL_FIELDS.forEach(key => { out[key] = $(key).checked ? 'true' : 'false'; });
   out.PROXY = $('PROXY').value.trim();
   out.SIGN_SECRET = $('SIGN_SECRET').value;
+  out.YOUTUBE_COOKIES_FILE = $('YOUTUBE_COOKIES_FILE').value.trim();
   out.PLATFORMS = Array.from(document.querySelectorAll('[data-platform]'))
     .filter(box => box.checked).map(box => box.dataset.platform).sort().join(',');
   COOKIES.forEach(([key]) => { out[key] = $(key).value; });
@@ -751,6 +759,7 @@ async function loadConfig() {
   BOOL_FIELDS.forEach(key => { $(key).checked = values[key] === 'true'; });
   $('PROXY').value = values.PROXY || '';
   $('SIGN_SECRET').value = '';
+  $('YOUTUBE_COOKIES_FILE').value = values.YOUTUBE_COOKIES_FILE || '';
   $('SIGN_SECRET').placeholder = flags.has_sign_secret ? '已配置，留空则不修改' : '留空则启动时自动生成';
   $('HEAD_CODE').value = values.HEAD_CODE || '';
   $('BODY_CODE').value = values.BODY_CODE || '';

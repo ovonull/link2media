@@ -7,7 +7,7 @@
 - 后端是单个 Go 二进制，启动快，镜像里不需要 pip 装 FastAPI。
 - 下载代理自己处理跳转，每一跳都重新校验公网地址，防止公网 CDN 跳到内网。
 - YouTube / X 调用 yt-dlp 独立二进制。容器里没有 Python，也没有 pip。
-- 没装 ffmpeg 时，分轨格式直接报错，不再给无声视频。
+- 镜像内置 deno 作为 JS 运行时，ffmpeg 用于合并 YouTube 音视频分轨。
 - B 站画质按高到低逐档降级，不会跳过 4K 档。
 
 ## 启动
@@ -76,6 +76,10 @@ ADMIN_SESSION_SECRET=随机字符串
 后台可以改平台启用、解析限额、出站代理、站点 Cookie、签名密钥、代码注入。保存后写入 `data/admin-config.json`，立即生效，重启后保留。容器版已经把 `data` 挂成了卷，重建容器不会丢。
 
 配置优先级：进程环境变量 > `data/admin-config.json` > `.env` > 默认值。用 Docker 注入的环境变量不会被后台覆盖。Cookie 和签名密钥在页面里不回显明文，留空表示保持不变。
+
+YouTube 遇到「Sign in to confirm you're not a bot」时，说明代理出口被判定为机器人。换一个干净的出口，或者在后台「站点 Cookie → YouTube」填浏览器里的 Cookie 字符串（形如 `NAME=value; NAME2=value2`）。服务端会自动转成 yt-dlp 需要的格式，写到 `data/youtube-cookies.txt`。
+
+也可以手动导出 Netscape 格式的 cookies.txt 放进挂载卷，在「YouTube cookies 文件路径」填路径。字符串优先于文件路径。容器内没有浏览器，不能用 `--cookies-from-browser`。
 
 `ADMIN_SESSION_SECRET` 留空时每次启动随机生成，重启后要重新登录。
 
