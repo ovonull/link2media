@@ -58,7 +58,7 @@ func TestYtDlpWithoutFFmpegRejectsSeparateTracks(t *testing.T) {
 		{"url": "https://cdn/a.m4a", "height": 0, "vcodec": "none", "acodec": "aac"},
 	}
 	items, warning := pickYTItems(formats, settings, false)
-	if len(items) != 0 || !strings.Contains(warning, "ffmpeg") {
+	if len(items) != 0 || warning == "" {
 		t.Fatalf("分轨应被拒绝：%d %s", len(items), warning)
 	}
 	merged := []map[string]any{{"url": "https://cdn/v.mp4", "height": 1080, "vcodec": "h264", "acodec": "aac"}}

@@ -24,6 +24,7 @@ var cookieFields = map[string]string{
 	"XHS_COOKIE":      "has_xhs_cookie",
 	"WEIBO_COOKIE":    "has_weibo_cookie",
 	"ZHIHU_COOKIE":    "has_zhihu_cookie",
+	"YOUTUBE_COOKIE":  "has_youtube_cookie",
 }
 
 func LoginToken(secret string, ttl time.Duration) (string, int64) {

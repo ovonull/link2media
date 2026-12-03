@@ -184,7 +184,10 @@ func ytCookie(platform string, settings config.Settings) string {
 	}
 }
 
-func pickYTItems(formats []map[string]any, settings config.Settings, ffmpegReady bool) ([]core.MediaItem, string) {
+// pickYTItems 只挑浏览器能直接播放的直连格式。
+// yt-dlp 的高画质格式多为纯视频轨（acodec=none），另有 HLS/DASH 索引（mhtml/mpd）。
+// 本服务不合并分轨，把这些地址返回给前端就是无声视频或播放失败。
+func pickYTItems(formats []map[string]any, settings config.Settings, _ bool) ([]core.MediaItem, string) {
 	maxBytes := int64(0)
 	if settings.MaxSizeMB > 0 {
 		maxBytes = int64(settings.MaxSizeMB) * 1024 * 1024
@@ -192,11 +195,14 @@ func pickYTItems(formats []map[string]any, settings config.Settings, ffmpegReady
 	candidates := []map[string]any{}
 	for _, item := range formats {
 		url := str(item["url"])
-		if url == "" {
+		if url == "" || !isDirectMedia(item) {
+			continue
+		}
+		if !hasAudio(item) || !hasVideo(item) {
 			continue
 		}
 		height := intVal(item["height"])
-		if settings.MaxHeight > 0 && height > settings.MaxHeight {
+		if height <= 0 || (settings.MaxHeight > 0 && height > settings.MaxHeight) {
 			continue
 		}
 		size := firstNonZeroFormat(item)
@@ -206,19 +212,7 @@ func pickYTItems(formats []map[string]any, settings config.Settings, ffmpegReady
 		candidates = append(candidates, item)
 	}
 	if len(candidates) == 0 {
-		return nil, ""
-	}
-	if !ffmpegReady {
-		merged := []map[string]any{}
-		for _, item := range candidates {
-			if hasAudio(item) && hasVideo(item) {
-				merged = append(merged, item)
-			}
-		}
-		if len(merged) == 0 {
-			return nil, "服务端未安装 ffmpeg，无法合并音视频分轨"
-		}
-		candidates = merged
+		return nil, "没有同时包含音视频的直连格式"
 	}
 	sort.SliceStable(candidates, func(i, j int) bool {
 		return intVal(candidates[i]["height"]) > intVal(candidates[j]["height"])
@@ -241,6 +235,19 @@ func pickYTItems(formats []map[string]any, settings config.Settings, ffmpegReady
 		}
 	}
 	return items, ""
+}
+
+// isDirectMedia 排除 HLS/DASH 索引和图片等非直连格式。
+func isDirectMedia(item map[string]any) bool {
+	ext := strings.ToLower(str(item["ext"]))
+	if ext == "mhtml" || ext == "mpd" || ext == "m3u8" {
+		return false
+	}
+	protocol := strings.ToLower(str(item["protocol"]))
+	if strings.Contains(protocol, "m3u8") || strings.Contains(protocol, "dash") {
+		return false
+	}
+	return true
 }
 
 func hasAudio(item map[string]any) bool {
