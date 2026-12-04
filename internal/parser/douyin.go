@@ -21,6 +21,7 @@ const (
 
 var (
 	douyinNumericPattern = regexp.MustCompile(`/(?:share/)?video/(\d{15,25})`)
+	douyinAnyIDPattern   = regexp.MustCompile(`/(\d{15,25})(?:[/?#]|$)`)
 	douyinURIPattern     = regexp.MustCompile(`"play_addr":\{"uri":"([^"]+)"`)
 	douyinURIFallback    = regexp.MustCompile(`"uri":"(v[0-9a-z]{10,})"`)
 	douyinOGTitle        = regexp.MustCompile(`(?i)<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)`)
@@ -64,7 +65,16 @@ func (p *DouyinParser) Parse(ctx context.Context, rawURL string, client *http.Cl
 		if err != nil {
 			return nil, core.NewError("抖音短链展开失败", "检查网络后重试", "")
 		}
+		if strings.Contains(finalURL, "/note/") || strings.Contains(finalURL, "/share/note/") {
+			return nil, core.NewError(
+				"图文作品暂不支持",
+				"这个链接是抖音图文笔记，不是视频；服务只解析视频。请在 App 里保存图片后上传",
+				"douyin_note",
+			)
+		}
 		if match := douyinNumericPattern.FindStringSubmatch(finalURL); len(match) > 1 {
+			numericID = match[1]
+		} else if match := douyinAnyIDPattern.FindStringSubmatch(finalURL); len(match) > 1 {
 			numericID = match[1]
 		}
 	}

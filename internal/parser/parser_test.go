@@ -267,3 +267,15 @@ func TestDecodeDouyinURL(t *testing.T) {
 		t.Fatalf("反斜杠转义解码失败：%s", got)
 	}
 }
+
+func TestDouyinAnyIDPattern(t *testing.T) {
+	// 图文笔记落点是 /note/<id>，能抓到编号。
+	match := douyinAnyIDPattern.FindStringSubmatch("https://www.douyin.com/note/7372550000000000000")
+	if len(match) < 2 || match[1] != "7372550000000000000" {
+		t.Fatalf("note ID 提取失败：%v", match)
+	}
+	match2 := douyinAnyIDPattern.FindStringSubmatch("https://www.douyin.com/video/7372550000000000000")
+	if len(match2) < 2 || match2[1] != "7372550000000000000" {
+		t.Fatalf("video ID 提取失败：%v", match2)
+	}
+}
