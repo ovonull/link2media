@@ -3,6 +3,8 @@
 const state = {
   config: null,
   loading: false,
+  parseSeq: 0,       // 每次解析递增，用于丢弃过期任务
+  autoMerge: true,   // 默认自动合并最高档
 };
 
 const el = {
@@ -191,6 +193,7 @@ async function parse() {
 }
 
 function renderResult(data) {
+  state.parseSeq++;
   hideStatus();
   el.result.hidden = false;
   state.lastTitle = data.title || '';
@@ -309,18 +312,23 @@ function renderMergeOptions(heights) {
     button.addEventListener('click', () => startMerge(height, button));
     el.mergeOptions.appendChild(button);
   });
+  // 默认自动合并最高档：先播 360P，合并完成后自动切到高清。
+  if (state.autoMerge !== false && el.mergeOptions.firstElementChild) {
+    el.mergeOptions.firstElementChild.click();
+  }
 }
 
 // 服务端合并音视频分轨，完成后用合并后的 mp4 打开播放器。
 async function startMerge(height, button) {
   const original = button.dataset.label || button.textContent;
+  const seq = state.parseSeq;
   button.disabled = true;
   button.textContent = '提交中…';
   try {
     const response = await fetch('/api/merge', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url: state.lastUrl || '', height: item.height }),
+      body: JSON.stringify({ url: state.lastUrl || '', height }),
     });
     const data = await response.json();
     if (!data.success) throw new Error(data.message || '提交失败');
@@ -331,6 +339,7 @@ async function startMerge(height, button) {
     button.textContent = '合并中…';
     for (let i = 0; i < 240; i++) {
       await new Promise((resolve) => setTimeout(resolve, 2000));
+      if (seq !== state.parseSeq) return; // 用户已解析新视频，丢弃旧任务
       const statusResponse = await fetch(`/api/merge/status?id=${encodeURIComponent(taskId)}`);
       const statusData = await statusResponse.json();
       const task = statusData.data || {};
