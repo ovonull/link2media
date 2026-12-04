@@ -35,7 +35,9 @@ var (
 	douyinTitleTag       = regexp.MustCompile(`(?i)<title>([^<]{1,200})</title>`)
 	// 页面里 URL 是 JSON 转义的（https://u002F//u002Fp3-...webp），允许反斜杠和 u002F。
 	// 允许 \u002F 里的反斜杠，但用逗号/右花括号挡住 JSON 残余。
-	douyinImageURL = regexp.MustCompile(`https?:[^" <,}]+?douyinpic\.com[^" <,}]+?\.(?:webp|jpg|jpeg|png|heic)[^" <,}]*`)
+	// 只匹配带 -sign 的正文图 CDN。p11.douyinpic.com 的 aweme-avatar 是头像，
+	// 既不是图文内容，还会 TLS 握手超时，绝不能抓进图集。
+	douyinImageURL = regexp.MustCompile(`https?:[^" <,}]+?[0-9]+-sign\.douyinpic\.com[^" <,}]+?\.(?:webp|jpg|jpeg|png|heic)[^" <,}]*`)
 )
 
 type DouyinParser struct{}
@@ -265,6 +267,9 @@ func (p *DouyinParser) parseNote(ctx context.Context, client *http.Client, noteI
 		}
 		for _, match := range douyinImageURL.FindAllString(html, -1) {
 			url := decodeDouyinURL(match)
+			if strings.Contains(url, "aweme-avatar") || strings.Contains(url, "/aweme/") {
+				continue
+			}
 			// 尾部可能残留 JSON 的转义引号，截到第一个反斜杠或引号。
 			if i := strings.IndexAny(url, `\"`); i > 0 {
 				url = url[:i]

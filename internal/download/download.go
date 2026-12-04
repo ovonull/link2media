@@ -120,27 +120,20 @@ func StreamMedia(w http.ResponseWriter, r *http.Request, client *http.Client, se
 
 	headers := HeadersFor(platform, settings)
 	rangeHeader := r.Header.Get("Range")
-	// 抖音图片 CDN 的防盗链规则不统一：Referer、Cookie、UA 都可能影响。
-	// 403 时把常见组合全试一遍，命中哪个用哪个。
+	// 抖音图片 CDN 的 Referer 要求不统一，403 时换着试。
+	// 登录 Cookie 发给图片 CDN 没意义，去掉。
 	isDouyinImage := platform == "douyin" && strings.Contains(rawURL, "douyinpic.com")
 	var retryVariants []map[string]string
 	if isDouyinImage {
 		for _, referer := range []string{"https://www.douyin.com/", "https://www.iesdouyin.com/", ""} {
-			for _, withCookie := range []bool{false, true} {
-				for _, ua := range []string{core.MobileUA, core.DesktopUA} {
-					variant := cloneHeaders(headers)
-					if referer == "" {
-						delete(variant, "Referer")
-					} else {
-						variant["Referer"] = referer
-					}
-					if !withCookie {
-						delete(variant, "Cookie")
-					}
-					variant["User-Agent"] = ua
-					retryVariants = append(retryVariants, variant)
-				}
+			variant := cloneHeaders(headers)
+			delete(variant, "Cookie")
+			if referer == "" {
+				delete(variant, "Referer")
+			} else {
+				variant["Referer"] = referer
 			}
+			retryVariants = append(retryVariants, variant)
 		}
 	}
 	target := rawURL

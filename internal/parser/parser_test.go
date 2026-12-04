@@ -325,3 +325,17 @@ func TestDouyinImageKey(t *testing.T) {
 		t.Fatal("不同图不该合并")
 	}
 }
+
+func TestDouyinImageExcludesAvatar(t *testing.T) {
+	bs := "\\"
+	avatar := `https:` + bs + `u002F` + bs + `u002Fp11.douyinpic.com` + bs + `u002Faweme` + bs + `u002F100x100` + bs + `u002Faweme-avatar` + bs + `Ua.jpeg?from=1`
+	content := `https:` + bs + `u002F` + bs + `u002Fp9-sign.douyinpic.com` + bs + `u002Ftos-cn-i-0813c001` + bs + `Ua.webp?x-expires=1`
+	html := `"data":["` + avatar + `","` + content + `"]`
+	matches := douyinImageURL.FindAllString(html, -1)
+	if len(matches) != 1 {
+		t.Fatalf("应只匹配正文图，实际 %d 条：%v", len(matches), matches)
+	}
+	if !strings.Contains(matches[0], "-sign.douyinpic.com") {
+		t.Fatalf("匹配到的不是签名 CDN：%s", matches[0])
+	}
+}
