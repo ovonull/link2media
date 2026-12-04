@@ -172,17 +172,35 @@ func TestMergeHeightsCollectsTracks(t *testing.T) {
 	}
 }
 
-func TestDouyinUsesYtDlp(t *testing.T) {
+func TestDouyinUsesNativeParser(t *testing.T) {
 	item, err := FindParser("https://www.douyin.com/video/7372550000000000000")
 	if err != nil || item.Key() != "douyin" {
 		t.Fatalf("抖音解析未注册：%v", err)
 	}
-	if _, ok := item.(*YtDlpParser); !ok {
-		t.Fatalf("抖音应使用 yt-dlp 解析器，实际 %T", item)
+	if _, ok := item.(*DouyinParser); !ok {
+		t.Fatalf("抖音应使用原生直连解析器，实际 %T", item)
 	}
 	if item.NeedsProxy() {
 		t.Fatal("抖音不需要代理")
 	}
+}
+
+func TestDouyinPatterns(t *testing.T) {
+	url := "https://v.douyin.com/abc123/"
+	if !douyinNumericPattern.MatchString("https://www.douyin.com/video/7372550000000000000") {
+		t.Fatal("视频页编号正则失效")
+	}
+	html := `xxx"play_addr":{"uri":"v0300fg100abcdefg123"}yyy`
+	match := douyinURIPattern.FindStringSubmatch(html)
+	if len(match) < 2 || match[1] != "v0300fg100abcdefg123" {
+		t.Fatalf("play_addr uri 提取失败：%v", match)
+	}
+	html2 := `xxx"uri":"v1234567890abcdef"yyy`
+	match2 := douyinURIFallback.FindStringSubmatch(html2)
+	if len(match2) < 2 || match2[1] != "v1234567890abcdef" {
+		t.Fatalf("兜底 uri 提取失败：%v", match2)
+	}
+	_ = url
 }
 
 func TestPickYTItemsDouyinAllowsZeroHeight(t *testing.T) {

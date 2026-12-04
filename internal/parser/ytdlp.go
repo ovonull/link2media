@@ -30,10 +30,6 @@ func NewTwitterParser() *YtDlpParser {
 	return &YtDlpParser{key: "twitter", name: "X / Twitter", hosts: []string{"x.com", "twitter.com", "t.co"}}
 }
 
-func NewDouyinYtDlpParser() *YtDlpParser {
-	return &YtDlpParser{key: "douyin", name: "抖音", hosts: []string{"douyin.com", "iesdouyin.com", "v.douyin.com"}}
-}
-
 func (p *YtDlpParser) Key() string  { return p.key }
 func (p *YtDlpParser) Name() string { return p.name }
 func (p *YtDlpParser) Kind() string { return "video" }

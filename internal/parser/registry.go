@@ -20,7 +20,7 @@ var shortLinkUA = map[string]string{
 
 var registry = []core.Parser{
 	NewBilibiliParser(),
-	NewDouyinYtDlpParser(),
+	NewDouyinParser(),
 	NewXiaohongshuParser(),
 	NewYoutubeParser(),
 	NewTwitterParser(),

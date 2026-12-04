@@ -159,3 +159,17 @@ func hitWall(finalURL, title string, wallHosts ...string) bool {
 	}
 	return false
 }
+
+func mapOf(value any) map[string]any {
+	if node, ok := value.(map[string]any); ok {
+		return node
+	}
+	return map[string]any{}
+}
+
+func listOf(value any) []any {
+	if list, ok := value.([]any); ok {
+		return list
+	}
+	return nil
+}
