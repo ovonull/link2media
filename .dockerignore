@@ -6,3 +6,7 @@ bin
 *.log
 .vscode
 .idea
+data
+*.mp4
+*.webm
+*.m4a
