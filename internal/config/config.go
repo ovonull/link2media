@@ -266,41 +266,24 @@ func (s Settings) ApplyEditable(values map[string]string, clearCookies map[strin
 			}
 		}
 	}
-	for _, name := range []string{
-		"BILIBILI_COOKIE", "DOUYIN_COOKIE", "XHS_COOKIE", "WEIBO_COOKIE", "ZHIHU_COOKIE",
-	} {
+	// 所有 Cookie 统一处理：空值=不修改，只有 clear 里标了才清空。
+	// 前端每次保存会提交全部字段，未改动的输入框是空字符串。
+	cookieTargets := map[string]*string{
+		"BILIBILI_COOKIE": &result.BilibiliCookie,
+		"DOUYIN_COOKIE":   &result.DouyinCookie,
+		"XHS_COOKIE":      &result.XHSCookie,
+		"WEIBO_COOKIE":    &result.WeiboCookie,
+		"ZHIHU_COOKIE":    &result.ZhihuCookie,
+		"YOUTUBE_COOKIE":  &result.YouTubeCookie,
+	}
+	for name, target := range cookieTargets {
 		if clearCookies[name] {
+			*target = ""
 			continue
 		}
 		if raw, ok := values[name]; ok && raw != "" {
-			switch name {
-			case "BILIBILI_COOKIE":
-				result.BilibiliCookie = raw
-			case "DOUYIN_COOKIE":
-				result.DouyinCookie = raw
-			case "XHS_COOKIE":
-				result.XHSCookie = raw
-			case "WEIBO_COOKIE":
-				result.WeiboCookie = raw
-			case "ZHIHU_COOKIE":
-				result.ZhihuCookie = raw
-			}
+			*target = raw
 		}
-	}
-	if clearCookies["BILIBILI_COOKIE"] {
-		result.BilibiliCookie = ""
-	}
-	if clearCookies["DOUYIN_COOKIE"] {
-		result.DouyinCookie = ""
-	}
-	if clearCookies["XHS_COOKIE"] {
-		result.XHSCookie = ""
-	}
-	if clearCookies["WEIBO_COOKIE"] {
-		result.WeiboCookie = ""
-	}
-	if clearCookies["ZHIHU_COOKIE"] {
-		result.ZhihuCookie = ""
 	}
 
 	result.MaxSizeMB = parseInt(value("MAX_SIZE_MB"), s.MaxSizeMB)
@@ -313,10 +296,7 @@ func (s Settings) ApplyEditable(values map[string]string, clearCookies map[strin
 	result.DownloadEnabled = parseBool(value("DOWNLOAD_ENABLED"), s.DownloadEnabled)
 	result.InsecureTLS = parseBool(value("INSECURE_TLS"), s.InsecureTLS)
 	result.TrustSysProxy = parseBool(value("TRUST_SYSTEM_PROXY"), s.TrustSysProxy)
-	if raw, ok := values["YOUTUBE_COOKIE"]; ok {
-		result.YouTubeCookie = strings.TrimSpace(raw)
-	}
-	if raw, ok := values["YOUTUBE_COOKIES_FILE"]; ok {
+	if raw, ok := values["YOUTUBE_COOKIES_FILE"]; ok && raw != "" {
 		result.YouTubeCookiesFile = strings.TrimSpace(raw)
 	}
 	if secret := value("SIGN_SECRET"); secret != "" {

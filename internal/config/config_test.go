@@ -55,3 +55,39 @@ func TestLoadReadsAdminPasswordFromEnvFile(t *testing.T) {
 		t.Fatalf("AdminPassword = %q，期望 from-file", got)
 	}
 }
+
+func TestApplyEditableKeepsOtherCookies(t *testing.T) {
+	base := Settings{
+		BilibiliCookie: "bili-old", DouyinCookie: "douyin-old",
+		XHSCookie: "xhs-old", YouTubeCookie: "yt-old",
+	}
+	// 前端保存时提交所有字段，未改动的输入框是空字符串。
+	values := map[string]string{
+		"BILIBILI_COOKIE": "", "DOUYIN_COOKIE": "douyin-new",
+		"XHS_COOKIE": "", "YOUTUBE_COOKIE": "", "YOUTUBE_COOKIES_FILE": "",
+	}
+	clear := map[string]bool{}
+	next := base.ApplyEditable(values, clear)
+	if next.DouyinCookie != "douyin-new" {
+		t.Fatalf("新 Cookie 未生效：%s", next.DouyinCookie)
+	}
+	if next.BilibiliCookie != "bili-old" || next.XHSCookie != "xhs-old" || next.YouTubeCookie != "yt-old" {
+		t.Fatalf("其它 Cookie 被清空：bili=%s xhs=%s yt=%s",
+			next.BilibiliCookie, next.XHSCookie, next.YouTubeCookie)
+	}
+}
+
+func TestApplyEditableClearsOnlyRequestedCookie(t *testing.T) {
+	base := Settings{BilibiliCookie: "bili-old", DouyinCookie: "douyin-old", YouTubeCookie: "yt-old"}
+	values := map[string]string{
+		"BILIBILI_COOKIE": "", "DOUYIN_COOKIE": "", "YOUTUBE_COOKIE": "",
+	}
+	clear := map[string]bool{"DOUYIN_COOKIE": true}
+	next := base.ApplyEditable(values, clear)
+	if next.DouyinCookie != "" {
+		t.Fatal("点清除的 Cookie 应被清空")
+	}
+	if next.BilibiliCookie != "bili-old" || next.YouTubeCookie != "yt-old" {
+		t.Fatal("未点清除的 Cookie 应保留")
+	}
+}
