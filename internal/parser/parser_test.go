@@ -98,7 +98,7 @@ func TestTranslateYtErrorPrivateStillWorks(t *testing.T) {
 func TestWriteNetscapeCookies(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "cookies.txt")
-	if err := writeNetscapeCookies(path, " VISITOR_INFO1_LIVE = abc123 ; YSC=xyz; ; broken "); err != nil {
+	if err := writeNetscapeCookies(path, " VISITOR_INFO1_LIVE = abc123 ; YSC=xyz; ; broken ", ".youtube.com"); err != nil {
 		t.Fatalf("写 cookies 失败：%v", err)
 	}
 	data, err := os.ReadFile(path)
@@ -123,7 +123,7 @@ func TestWriteNetscapeCookies(t *testing.T) {
 func TestYoutubeCookiePathPrefersString(t *testing.T) {
 	dir := t.TempDir()
 	settings := config.Settings{DataDir: dir, YouTubeCookie: "A=1"}
-	path := youtubeCookiePath(settings)
+	path := cookiePathFor("youtube", settings)
 	if path != filepath.Join(dir, "youtube-cookies.txt") {
 		t.Fatalf("路径不对：%s", path)
 	}
@@ -136,7 +136,7 @@ func TestYoutubeCookiePathPrefersString(t *testing.T) {
 	if err := os.WriteFile(settings.YouTubeCookiesFile, []byte("# Netscape HTTP Cookie File\n"), 0o600); err != nil {
 		t.Fatalf("写手动文件失败：%v", err)
 	}
-	if got := youtubeCookiePath(settings); got != settings.YouTubeCookiesFile {
+	if got := cookiePathFor("youtube", settings); got != settings.YouTubeCookiesFile {
 		t.Fatalf("应回退到手动文件路径：%s", got)
 	}
 }
@@ -192,5 +192,21 @@ func TestPickYTItemsDouyinAllowsZeroHeight(t *testing.T) {
 	items, warning := pickYTItems(formats, config.Settings{}, true, "douyin")
 	if warning != "" || len(items) != 1 {
 		t.Fatalf("抖音无高度格式应保留：%d %s", len(items), warning)
+	}
+}
+
+func TestDouyinCookieUsesDouyinDomain(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "dy.txt")
+	if err := writeNetscapeCookies(path, "msToken=abc; ttwid=xyz", ".douyin.com"); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(path)
+	text := string(data)
+	if !strings.Contains(text, ".douyin.com\tTRUE\t/\tTRUE\t0\tmsToken\tabc\n") {
+		t.Fatalf("抖音 Cookie 域名不对：%s", text)
+	}
+	if strings.Contains(text, ".youtube.com") {
+		t.Fatalf("不应混入 YouTube 域名：%s", text)
 	}
 }

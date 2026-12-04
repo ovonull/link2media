@@ -112,8 +112,9 @@ func (p *YtDlpParser) extract(ctx context.Context, rawURL string, settings confi
 	// YouTube 只认 Netscape 格式的 cookies 文件。后台填的 Cookie 字符串
 	// 先转成这个文件，再交给 --cookies；没填字符串时读用户挂载的文件。
 	// 容器里没有浏览器，--cookies-from-browser 不可用。
-	if p.key == "youtube" {
-		if path := youtubeCookiePath(settings); path != "" {
+	if p.key == "youtube" || p.key == "douyin" {
+		// yt-dlp 的抖音提取器要 cookie jar，--add-header 的 Cookie 头不算数。
+		if path := cookiePathFor(p.key, settings); path != "" {
 			args = append(args, "--cookies", path)
 		}
 	} else if cookie := ytCookie(p.key, settings); cookie != "" {
@@ -138,21 +139,31 @@ func (p *YtDlpParser) extract(ctx context.Context, rawURL string, settings confi
 	return &info, nil
 }
 
-// youtubeCookiePath 返回可供 yt-dlp --cookies 使用的文件路径。
-// 优先把后台填的 Cookie 字符串写成 Netscape 文件；否则用用户配置的文件路径。
-func youtubeCookiePath(settings config.Settings) string {
-	if raw := strings.TrimSpace(settings.YouTubeCookie); raw != "" {
+// cookiePathFor 返回可供 yt-dlp --cookies 使用的文件路径。
+// 后台填的 Cookie 字符串写成 Netscape 文件；否则用用户配置的文件路径。
+func cookiePathFor(platform string, settings config.Settings) string {
+	isDouyin := platform == "douyin"
+	raw := settings.YouTubeCookie
+	fallback := settings.YouTubeCookiesFile
+	domain := ".youtube.com"
+	filename := "youtube-cookies.txt"
+	if isDouyin {
+		raw = settings.DouyinCookie
+		domain = ".douyin.com"
+		filename = "douyin-cookies.txt"
+	}
+	if raw = strings.TrimSpace(raw); raw != "" {
 		dir := strings.TrimSpace(settings.DataDir)
 		if dir == "" {
 			dir = "data"
 		}
-		path := filepath.Join(dir, "youtube-cookies.txt")
-		if err := writeNetscapeCookies(path, raw); err != nil {
+		path := filepath.Join(dir, filename)
+		if err := writeNetscapeCookies(path, raw, domain); err != nil {
 			return ""
 		}
 		return path
 	}
-	if path := strings.TrimSpace(settings.YouTubeCookiesFile); path != "" {
+	if path := strings.TrimSpace(fallback); path != "" {
 		if _, err := os.Stat(path); err == nil {
 			return path
 		}
@@ -161,8 +172,8 @@ func youtubeCookiePath(settings config.Settings) string {
 }
 
 // writeNetscapeCookies 把 "a=1; b=2" 形式的 Cookie 写成 Netscape 格式。
-// 域名固定为 .youtube.com，覆盖 youtube.com / www.youtube.com / music.youtube.com。
-func writeNetscapeCookies(path, raw string) error {
+// domain 用 .youtube.com 或 .douyin.com，覆盖主域和各子域。
+func writeNetscapeCookies(path, raw, domain string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
@@ -179,7 +190,7 @@ func writeNetscapeCookies(path, raw string) error {
 		if !ok || name == "" {
 			continue
 		}
-		b.WriteString(".youtube.com\tTRUE\t/\tTRUE\t0\t" + name + "\t" + value + "\n")
+		b.WriteString(domain + "\tTRUE\t/\tTRUE\t0\t" + name + "\t" + value + "\n")
 	}
 	return os.WriteFile(path, []byte(b.String()), 0o600)
 }
@@ -319,9 +330,17 @@ func translateYtError(err error, stderr string, hasProxy bool) error {
 	if strings.Contains(text, "unsupported url") {
 		return core.NewError("这个链接暂不支持", "请确认是视频详情页链接", "")
 	}
-	message := strings.SplitN(strings.TrimSpace(err.Error()), "\n", 2)[0]
-	if len(message) > 160 {
-		message = message[:160]
+	// 兜底：把 yt-dlp 的原始 stderr 带出来，否则只剩 "exit status 1" 没法排查。
+	message := strings.TrimSpace(stderr)
+	if message == "" {
+		message = strings.TrimSpace(err.Error())
+	}
+	if lines := strings.Split(message, "\n"); len(lines) > 3 {
+		message = strings.Join(lines[len(lines)-3:], " ")
+	}
+	message = strings.TrimSpace(message)
+	if len(message) > 200 {
+		message = message[len(message)-200:]
 	}
 	return core.NewError("解析失败："+message, "如果是网络问题，检查 PROXY 配置；其余情况可稍后重试", "")
 }
