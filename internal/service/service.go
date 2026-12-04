@@ -65,6 +65,7 @@ func Shape(result *core.ParseResult, settings config.Settings) map[string]any {
 		"description": result.Description, "source_url": result.SourceURL,
 		"extra": result.Extra, "warning": strings.Join(nonEmpty(warnings), "；"), "items": items,
 		"merge_heights": result.MergeHeights,
+		"merge_enabled": settings.YtDlpBin != "" && len(result.MergeHeights) > 0,
 	}
 }
 

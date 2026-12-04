@@ -198,7 +198,7 @@ function renderResult(data) {
   el.result.hidden = false;
   state.lastTitle = data.title || '';
   state.lastUrl = data.source_url || '';
-  renderMergeOptions(data.merge_heights || []);
+  renderMergeOptions(data.merge_heights || [], data.merge_enabled);
 
   el.cover.src = data.cover || '';
   if (!data.cover) el.cover.style.display = 'none';
@@ -298,11 +298,11 @@ function renderLinks(items) {
 }
 
 // 按 yt-dlp 提供的分轨档位渲染「合并高清」按钮。
-function renderMergeOptions(heights) {
+function renderMergeOptions(heights, enabledByServer) {
   el.mergeOptions.innerHTML = '';
-  const enabled = !!state.config?.merge_enabled && heights.length > 0;
-  el.mergeBar.hidden = !enabled;
-  if (!enabled) return;
+  const enabled = enabledByServer !== undefined ? !!enabledByServer : !!state.config?.merge_enabled;
+  el.mergeBar.hidden = !enabled || heights.length === 0;
+  if (el.mergeBar.hidden) return;
   heights.forEach((height) => {
     const button = document.createElement('button');
     button.className = 'mini ghost';
