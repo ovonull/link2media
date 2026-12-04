@@ -27,6 +27,9 @@ var (
 	douyinOGImage        = regexp.MustCompile(`(?i)<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)`)
 	douyinOGDesc         = regexp.MustCompile(`(?i)<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)`)
 	douyinAuthor         = regexp.MustCompile(`"nickname":"([^"]{1,80})"`)
+	douyinDesc           = regexp.MustCompile(`"desc":"([^"]{1,500})"`)
+	douyinCover          = regexp.MustCompile(`"(?:origin_cover|cover)":\{"url_list":\["([^"]+)"`)
+	douyinTitleTag       = regexp.MustCompile(`(?i)<title>([^<]{1,200})</title>`)
 )
 
 type DouyinParser struct{}
@@ -99,6 +102,24 @@ func (p *DouyinParser) Parse(ctx context.Context, rawURL string, client *http.Cl
 		if author == "" {
 			if match := douyinAuthor.FindStringSubmatch(html); len(match) > 1 {
 				author = match[1]
+			}
+		}
+		if description == "" {
+			if match := douyinDesc.FindStringSubmatch(html); len(match) > 1 {
+				description = match[1]
+			}
+		}
+		if cover == "" {
+			if match := douyinCover.FindStringSubmatch(html); len(match) > 1 {
+				cover = strings.ReplaceAll(match[1], `\/`, `/`)
+			}
+		}
+		if title == "" {
+			if match := douyinTitleTag.FindStringSubmatch(html); len(match) > 1 {
+				pageTitle := strings.TrimSpace(match[1])
+				if pageTitle != "" && !strings.Contains(pageTitle, "抖音记录美好生活") {
+					title = pageTitle
+				}
 			}
 		}
 		if match := douyinURIPattern.FindStringSubmatch(html); len(match) > 1 {
