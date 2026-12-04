@@ -30,11 +30,22 @@ func NewTwitterParser() *YtDlpParser {
 	return &YtDlpParser{key: "twitter", name: "X / Twitter", hosts: []string{"x.com", "twitter.com", "t.co"}}
 }
 
-func (p *YtDlpParser) Key() string      { return p.key }
-func (p *YtDlpParser) Name() string     { return p.name }
-func (p *YtDlpParser) Kind() string     { return "video" }
-func (p *YtDlpParser) NeedsProxy() bool { return true }
-func (p *YtDlpParser) Hosts() []string  { return p.hosts }
+func NewDouyinYtDlpParser() *YtDlpParser {
+	return &YtDlpParser{key: "douyin", name: "抖音", hosts: []string{"douyin.com", "iesdouyin.com", "v.douyin.com"}}
+}
+
+func (p *YtDlpParser) Key() string  { return p.key }
+func (p *YtDlpParser) Name() string { return p.name }
+func (p *YtDlpParser) Kind() string { return "video" }
+func (p *YtDlpParser) NeedsProxy() bool {
+	switch p.key {
+	case "youtube", "twitter":
+		return true
+	default:
+		return false
+	}
+}
+func (p *YtDlpParser) Hosts() []string { return p.hosts }
 
 type ytInfo struct {
 	Title            string           `json:"title"`
@@ -58,7 +69,7 @@ func (p *YtDlpParser) Parse(ctx context.Context, rawURL string, client *http.Cli
 	}
 	_, ffmpegErr := exec.LookPath("ffmpeg")
 	ffmpegReady := ffmpegErr == nil
-	items, warning := pickYTItems(info.Formats, settings, ffmpegReady)
+	items, warning := pickYTItems(info.Formats, settings, ffmpegReady, p.key)
 	if len(items) == 0 && info.URL != "" {
 		items = []core.MediaItem{{
 			URL: info.URL, Kind: "video", Quality: util.QualityLabel(info.Height, ""), Height: info.Height,
@@ -93,7 +104,10 @@ func (p *YtDlpParser) extract(ctx context.Context, rawURL string, settings confi
 	args := []string{
 		"-J", "--no-playlist", "--skip-download",
 		"--socket-timeout", strconv.Itoa(settings.RequestTimeout),
-		"--retries", "2", "--proxy", settings.Proxy,
+		"--retries", "2",
+	}
+	if settings.Proxy != "" {
+		args = append(args, "--proxy", settings.Proxy)
 	}
 	// YouTube 只认 Netscape 格式的 cookies 文件。后台填的 Cookie 字符串
 	// 先转成这个文件，再交给 --cookies；没填字符串时读用户挂载的文件。
@@ -188,7 +202,7 @@ func ytCookie(platform string, settings config.Settings) string {
 // pickYTItems 只挑浏览器能直接播放的直连格式。
 // yt-dlp 的高画质格式多为纯视频轨（acodec=none），另有 HLS/DASH 索引（mhtml/mpd）。
 // 本服务不合并分轨，把这些地址返回给前端就是无声视频或播放失败。
-func pickYTItems(formats []map[string]any, settings config.Settings, _ bool) ([]core.MediaItem, string) {
+func pickYTItems(formats []map[string]any, settings config.Settings, _ bool, platform string) ([]core.MediaItem, string) {
 	maxBytes := int64(0)
 	if settings.MaxSizeMB > 0 {
 		maxBytes = int64(settings.MaxSizeMB) * 1024 * 1024
@@ -203,7 +217,15 @@ func pickYTItems(formats []map[string]any, settings config.Settings, _ bool) ([]
 			continue
 		}
 		height := intVal(item["height"])
-		if height <= 0 || (settings.MaxHeight > 0 && height > settings.MaxHeight) {
+		if platform == "douyin" {
+			// 抖音部分格式没有 height 字段，按 0 处理，不因此丢弃。
+			if height < 0 {
+				continue
+			}
+		} else if height <= 0 {
+			continue
+		}
+		if settings.MaxHeight > 0 && height > settings.MaxHeight {
 			continue
 		}
 		size := firstNonZeroFormat(item)

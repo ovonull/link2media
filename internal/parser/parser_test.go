@@ -57,12 +57,12 @@ func TestYtDlpWithoutFFmpegRejectsSeparateTracks(t *testing.T) {
 		{"url": "https://cdn/v.mp4", "height": 1080, "vcodec": "h264", "acodec": "none"},
 		{"url": "https://cdn/a.m4a", "height": 0, "vcodec": "none", "acodec": "aac"},
 	}
-	items, warning := pickYTItems(formats, settings, false)
+	items, warning := pickYTItems(formats, settings, false, "youtube")
 	if len(items) != 0 || warning == "" {
 		t.Fatalf("分轨应被拒绝：%d %s", len(items), warning)
 	}
 	merged := []map[string]any{{"url": "https://cdn/v.mp4", "height": 1080, "vcodec": "h264", "acodec": "aac"}}
-	items, warning = pickYTItems(merged, settings, false)
+	items, warning = pickYTItems(merged, settings, false, "youtube")
 	if len(items) != 1 || warning != "" {
 		t.Fatalf("合并格式应可用：%d %s", len(items), warning)
 	}
@@ -146,7 +146,7 @@ func TestPickYTItemsSetsVideoKind(t *testing.T) {
 		{"url": "https://cdn/video.mp4", "height": 720, "vcodec": "avc1", "acodec": "mp4a", "ext": "mp4"},
 	}
 	settings := config.Settings{MaxHeight: 1080, MaxSizeMB: 0}
-	items, warning := pickYTItems(formats, settings, true)
+	items, warning := pickYTItems(formats, settings, true, "youtube")
 	if warning != "" || len(items) == 0 {
 		t.Fatalf("没取到格式：%s", warning)
 	}
@@ -169,5 +169,28 @@ func TestMergeHeightsCollectsTracks(t *testing.T) {
 	got := mergeHeights(formats)
 	if len(got) != 3 || got[0] != 2160 || got[1] != 1080 || got[2] != 720 {
 		t.Fatalf("档位应降序且只含 >=480 的直连视频轨：%v", got)
+	}
+}
+
+func TestDouyinUsesYtDlp(t *testing.T) {
+	item, err := FindParser("https://www.douyin.com/video/7372550000000000000")
+	if err != nil || item.Key() != "douyin" {
+		t.Fatalf("抖音解析未注册：%v", err)
+	}
+	if _, ok := item.(*YtDlpParser); !ok {
+		t.Fatalf("抖音应使用 yt-dlp 解析器，实际 %T", item)
+	}
+	if item.NeedsProxy() {
+		t.Fatal("抖音不需要代理")
+	}
+}
+
+func TestPickYTItemsDouyinAllowsZeroHeight(t *testing.T) {
+	formats := []map[string]any{
+		{"url": "https://cdn/dy.mp4", "height": 0, "vcodec": "h264", "acodec": "aac", "ext": "mp4"},
+	}
+	items, warning := pickYTItems(formats, config.Settings{}, true, "douyin")
+	if warning != "" || len(items) != 1 {
+		t.Fatalf("抖音无高度格式应保留：%d %s", len(items), warning)
 	}
 }
