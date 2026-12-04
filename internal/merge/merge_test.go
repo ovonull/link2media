@@ -39,7 +39,7 @@ func TestManagerGetAndFilePath(t *testing.T) {
 
 func TestCleanupRemovesOldFiles(t *testing.T) {
 	dir := t.TempDir()
-	m := NewManager(config.Settings{DataDir: dir, YtDlpBin: "yt-dlp"})
+	m := NewManager(config.Settings{DataDir: dir, YtDlpBin: "yt-dlp", MergeAutoClean: true})
 	old := filepath.Join(m.dataDir, "old.mp4")
 	if err := os.WriteFile(old, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
@@ -96,5 +96,20 @@ func TestStatsAndPurge(t *testing.T) {
 	}
 	if files, _ := m.Stats(); files != 0 {
 		t.Fatalf("清理后还有文件：%d", files)
+	}
+}
+
+func TestAutoCleanDisabledKeepsFiles(t *testing.T) {
+	dir := t.TempDir()
+	m := NewManager(config.Settings{DataDir: dir, YtDlpBin: "yt-dlp", MergeAutoClean: false})
+	old := filepath.Join(m.dataDir, "old.mp4")
+	if err := os.WriteFile(old, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	oldTime := time.Now().Add(-fileTTL - time.Hour)
+	_ = os.Chtimes(old, oldTime, oldTime)
+	m.cleanup()
+	if _, err := os.Stat(old); err != nil {
+		t.Fatal("关闭自动清理时不该删除文件")
 	}
 }

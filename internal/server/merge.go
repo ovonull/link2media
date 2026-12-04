@@ -116,7 +116,8 @@ func (h *Handler) adminMergeStats(w http.ResponseWriter, r *http.Request) {
 		"success": true,
 		"data": map[string]any{
 			"files": files, "bytes": bytes,
-			"size_text": humanBytes(bytes),
+			"size_text":  humanBytes(bytes),
+			"auto_clean": h.merger.AutoCleanEnabled(),
 		},
 	})
 }

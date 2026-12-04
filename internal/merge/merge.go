@@ -25,7 +25,8 @@ const (
 	StatusDone    = "done"
 	StatusFailed  = "failed"
 
-	fileTTL = 24 * time.Hour
+	fileTTL       = 24 * time.Hour
+	cleanInterval = 10 * time.Minute
 )
 
 type Task struct {
@@ -60,14 +61,30 @@ func NewManager(settings config.Settings) *Manager {
 	}
 	_ = os.MkdirAll(m.dataDir, 0o700)
 	m.cleanup()
+	go m.cleanLoop()
 	return m
+}
+
+// cleanLoop 每 10 分钟清一次过期文件。cleanup 只在启动时跑一次，
+// 服务长期不重启的话文件会一直堆着，所以要有定时器。
+func (m *Manager) cleanLoop() {
+	ticker := time.NewTicker(cleanInterval)
+	defer ticker.Stop()
+	for range ticker.C {
+		m.cleanup()
+	}
 }
 
 // UpdateSettings lets the admin panel change proxy/cookie without a restart.
 func (m *Manager) UpdateSettings(settings config.Settings) {
+	wasOn := m.settings.MergeAutoClean
 	m.mu.Lock()
 	m.settings = settings
 	m.mu.Unlock()
+	// 从关到开时立即清一次，不用等下一个 10 分钟。
+	if settings.MergeAutoClean && !wasOn {
+		m.cleanup()
+	}
 }
 
 func newID() string {
@@ -190,6 +207,12 @@ func (m *Manager) FilePath(id string) (string, bool) {
 
 // cleanup removes old merged files and their task entries.
 func (m *Manager) cleanup() {
+	m.mu.RLock()
+	enabled := m.settings.MergeAutoClean
+	m.mu.RUnlock()
+	if !enabled {
+		return
+	}
 	entries, err := os.ReadDir(m.dataDir)
 	if err != nil {
 		return
@@ -231,6 +254,12 @@ func (m *Manager) SortedTasks() []Task {
 }
 
 // Stats reports merged file usage for the admin panel.
+func (m *Manager) AutoCleanEnabled() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.settings.MergeAutoClean
+}
+
 func (m *Manager) Stats() (files int, bytes int64) {
 	entries, err := os.ReadDir(m.dataDir)
 	if err != nil {

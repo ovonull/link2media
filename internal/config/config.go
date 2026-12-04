@@ -41,6 +41,7 @@ type Settings struct {
 	DataDir            string
 	HeadCode           string
 	BodyCode           string
+	MergeAutoClean     bool
 }
 
 var defaultPlatforms = []string{
@@ -54,6 +55,7 @@ var editableKeys = []string{
 	"PLATFORMS", "BILIBILI_COOKIE", "DOUYIN_COOKIE", "XHS_COOKIE",
 	"WEIBO_COOKIE", "ZHIHU_COOKIE", "INSECURE_TLS", "TRUST_SYSTEM_PROXY",
 	"HEAD_CODE", "BODY_CODE", "YOUTUBE_COOKIE", "YOUTUBE_COOKIES_FILE",
+	"MERGE_AUTO_CLEAN",
 }
 
 func Load() Settings {
@@ -132,6 +134,7 @@ func Load() Settings {
 		DataDir:            "data",
 		HeadCode:           get("HEAD_CODE", ""),
 		BodyCode:           get("BODY_CODE", ""),
+		MergeAutoClean:     getBool("MERGE_AUTO_CLEAN", true),
 	}
 }
 
@@ -221,6 +224,7 @@ func (s Settings) EditableValues() map[string]string {
 		"TRUST_SYSTEM_PROXY":   boolText(s.TrustSysProxy),
 		"HEAD_CODE":            s.HeadCode,
 		"BODY_CODE":            s.BodyCode,
+		"MERGE_AUTO_CLEAN":     boolText(s.MergeAutoClean),
 	}
 	return values
 }
@@ -296,6 +300,7 @@ func (s Settings) ApplyEditable(values map[string]string, clearCookies map[strin
 	result.DownloadEnabled = parseBool(value("DOWNLOAD_ENABLED"), s.DownloadEnabled)
 	result.InsecureTLS = parseBool(value("INSECURE_TLS"), s.InsecureTLS)
 	result.TrustSysProxy = parseBool(value("TRUST_SYSTEM_PROXY"), s.TrustSysProxy)
+	result.MergeAutoClean = parseBool(value("MERGE_AUTO_CLEAN"), s.MergeAutoClean)
 	if raw, ok := values["YOUTUBE_COOKIES_FILE"]; ok && raw != "" {
 		result.YouTubeCookiesFile = strings.TrimSpace(raw)
 	}

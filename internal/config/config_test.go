@@ -91,3 +91,25 @@ func TestApplyEditableClearsOnlyRequestedCookie(t *testing.T) {
 		t.Fatal("未点清除的 Cookie 应保留")
 	}
 }
+
+func TestMergeAutoCleanDefaultOn(t *testing.T) {
+	s := Load()
+	if !s.MergeAutoClean {
+		t.Fatal("自动清理应默认开启")
+	}
+	if s.EditableValues()["MERGE_AUTO_CLEAN"] != "true" {
+		t.Fatal("后台应能看到自动清理开关")
+	}
+}
+
+func TestMergeAutoCleanToggle(t *testing.T) {
+	s := Settings{MergeAutoClean: true}
+	next := s.ApplyEditable(map[string]string{"MERGE_AUTO_CLEAN": "false"}, map[string]bool{})
+	if next.MergeAutoClean {
+		t.Fatal("关闭自动清理未生效")
+	}
+	next2 := next.ApplyEditable(map[string]string{"MERGE_AUTO_CLEAN": "true"}, map[string]bool{})
+	if !next2.MergeAutoClean {
+		t.Fatal("开启自动清理未生效")
+	}
+}

@@ -474,11 +474,14 @@
       <div class="fields">
         <div class="field"><label>缓存文件</label><div id="mergeStatText">读取中…</div></div>
       </div>
+      <div class="toggles">
+        <label class="toggle"><span class="switch"><input id="MERGE_AUTO_CLEAN" type="checkbox"><i></i></span>自动清理 24 小时前的缓存</label>
+      </div>
       <div class="actions">
         <button class="mini ghost" type="button" id="mergeRefresh">刷新</button>
         <button class="mini danger" type="button" id="mergePurge">清理全部</button>
       </div>
-      <div class="note">清理后正在播放的合并视频会失效，需要重新合并。配置 Cookie 不受影响。</div>
+      <div class="note">开启后每 10 分钟检查一次。手动清理后正在播放的视频会失效，需要重新合并。配置 Cookie 不受影响。</div>
     </section>
   </main>
 </div>
@@ -501,7 +504,7 @@ const COOKIES = [
   ['YOUTUBE_COOKIE', 'YouTube', 'has_youtube_cookie'],
 ];
 const NUMBER_FIELDS = ['MAX_SIZE_MB', 'MAX_DURATION_SEC', 'MAX_HEIGHT', 'MAX_IMAGES', 'REQUEST_TIMEOUT', 'SIGN_TTL'];
-const BOOL_FIELDS = ['DOWNLOAD_ENABLED', 'TRUST_SYSTEM_PROXY', 'INSECURE_TLS'];
+const BOOL_FIELDS = ['DOWNLOAD_ENABLED', 'TRUST_SYSTEM_PROXY', 'INSECURE_TLS', 'MERGE_AUTO_CLEAN'];
 const BADGE_COLORS = {
   bilibili: '#fb7299', youtube: '#ff4d4d', twitter: '#4a9eff', douyin: '#25f4ee',
   xiaohongshu: '#ff2442', weibo: '#e6b422', zhihu: '#0f88eb', github: '#8b949e',
@@ -778,7 +781,10 @@ async function loadConfig() {
   const flags = payload.data.flags || {};
 
   NUMBER_FIELDS.forEach(key => { $(key).value = values[key] ?? ''; });
-  BOOL_FIELDS.forEach(key => { $(key).checked = values[key] === 'true'; });
+  BOOL_FIELDS.forEach(key => {
+    // 老配置没有这个键时按服务端默认值走；自动清理默认开。
+    $(key).checked = values[key] === undefined ? key === 'MERGE_AUTO_CLEAN' : values[key] === 'true';
+  });
   $('PROXY').value = values.PROXY || '';
   $('SIGN_SECRET').value = '';
   $('YOUTUBE_COOKIES_FILE').value = values.YOUTUBE_COOKIES_FILE || '';
