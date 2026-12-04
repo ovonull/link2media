@@ -279,3 +279,17 @@ func TestDouyinAnyIDPattern(t *testing.T) {
 		t.Fatalf("video ID 提取失败：%v", match2)
 	}
 }
+
+func TestDouyinImageURLPattern(t *testing.T) {
+	bs := "\\"
+	// 页面里的转义形式：https:/u002F/u002Fp3-sign.douyinpic.com/u002Fxxx.webp
+	html := `"images":[{"url_list":["https:` + bs + `u002F` + bs + `u002Fp3-sign.douyinpic.com` + bs + `u002Ftos-cn-i-0813` + bs + `u002Fimg1.webp?x-expires=123"]}]`
+	matches := douyinImageURL.FindAllString(html, -1)
+	if len(matches) == 0 {
+		t.Fatalf("图片 URL 正则没匹配到：%s", html)
+	}
+	got := decodeDouyinURL(matches[0])
+	if !strings.HasPrefix(got, "https://p3-sign.douyinpic.com/") || !strings.HasSuffix(got, ".webp?x-expires=123") {
+		t.Fatalf("解码后的图片 URL 不对：%s", got)
+	}
+}

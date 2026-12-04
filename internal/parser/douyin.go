@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"link2media/internal/config"
@@ -32,6 +33,8 @@ var (
 	douyinCoverList      = regexp.MustCompile(`"(?:origin_cover|cover|thumbnail)":\{(?:"uri":"[^"]*",)?"url_list":\["([^"]+)"`)
 	douyinCoverDirect    = regexp.MustCompile(`"(?:origin_cover|cover|thumbnail)":"(https?:[^" ]+)"`)
 	douyinTitleTag       = regexp.MustCompile(`(?i)<title>([^<]{1,200})</title>`)
+	// 页面里 URL 是 JSON 转义的（https://u002F//u002Fp3-...webp），允许反斜杠和 u002F。
+	douyinImageURL = regexp.MustCompile(`https?:[^" <]+?douyinpic\.com[^" <]+?\.(?:webp|jpg|jpeg|png|heic)[^" <]*`)
 )
 
 type DouyinParser struct{}
@@ -66,11 +69,8 @@ func (p *DouyinParser) Parse(ctx context.Context, rawURL string, client *http.Cl
 			return nil, core.NewError("抖音短链展开失败", "检查网络后重试", "")
 		}
 		if strings.Contains(finalURL, "/note/") || strings.Contains(finalURL, "/share/note/") {
-			return nil, core.NewError(
-				"图文作品暂不支持",
-				"这个链接是抖音图文笔记，不是视频；服务只解析视频。请在 App 里保存图片后上传",
-				"douyin_note",
-			)
+			// 图文笔记：从页面 HTML 里抓图片直链。
+			return p.parseNote(ctx, client, numericIDFrom(finalURL), rawURL, settings)
 		}
 		if match := douyinNumericPattern.FindStringSubmatch(finalURL); len(match) > 1 {
 			numericID = match[1]
@@ -218,4 +218,95 @@ func decodeDouyinURL(raw string) string {
 	raw = strings.ReplaceAll(raw, `\u002f`, `/`)
 	raw = strings.ReplaceAll(raw, `\/`, `/`)
 	return strings.TrimSpace(raw)
+}
+
+// numericIDFrom 从落点 URL 里取作品编号。
+func numericIDFrom(rawURL string) string {
+	if match := douyinAnyIDPattern.FindStringSubmatch(rawURL); len(match) > 1 {
+		return match[1]
+	}
+	return ""
+}
+
+// parseNote 解析图文笔记。抖音没有开放的图文 API，直接从页面 HTML 里抓图片直链。
+// 页面里的 URL 是 JSON 转义的（\u002F），要解码；同一张图会有多种尺寸，去重保留首次。
+func (p *DouyinParser) parseNote(ctx context.Context, client *http.Client, noteID, sourceURL string, settings config.Settings) (*core.ParseResult, error) {
+	if noteID == "" {
+		return nil, core.NewError("没有从链接里识别到作品编号", "请复制抖音 App 里的图文分享链接", "")
+	}
+	pages := []string{
+		"https://www.douyin.com/note/" + noteID,
+		"https://www.iesdouyin.com/share/note/" + noteID + "/",
+	}
+	title, description, author, cover := "", "", "", ""
+	seen := map[string]bool{}
+	images := []core.MediaItem{}
+	for _, page := range pages {
+		data, _, _, err := fetchBytes(ctx, client, page, douyinHeaders(settings))
+		if err != nil {
+			continue
+		}
+		html := string(data)
+		if title == "" {
+			if match := douyinOGTitle.FindStringSubmatch(html); len(match) > 1 {
+				title = strings.TrimSpace(match[1])
+			}
+		}
+		if description == "" {
+			if match := douyinDesc.FindStringSubmatch(html); len(match) > 1 {
+				description = strings.TrimSpace(match[1])
+			}
+		}
+		if author == "" {
+			if match := douyinAuthor.FindStringSubmatch(html); len(match) > 1 {
+				author = match[1]
+			}
+		}
+		for _, match := range douyinImageURL.FindAllString(html, -1) {
+			url := decodeDouyinURL(match)
+			// 同一张图会有 540/1080 等多种尺寸，按 ~tplv 前的路径去重。
+			key := url
+			if i := strings.Index(url, "~tplv"); i > 0 {
+				key = url[:i]
+			}
+			if seen[key] || url == "" {
+				continue
+			}
+			seen[key] = true
+			images = append(images, core.MediaItem{
+				URL: url, Kind: "image", Ext: "webp",
+				Quality: "原图", Note: "第 " + strconv.Itoa(len(images)+1) + " 张",
+			})
+			if len(images) >= 20 {
+				break
+			}
+		}
+		if len(images) > 0 {
+			cover = images[0].URL
+			break
+		}
+	}
+	if len(images) == 0 {
+		return nil, core.NewError(
+			"抖音图文没有返回图片",
+			"页面可能需要登录或触发风控；请稍后重试，或在 App 里保存图片后上传",
+			"douyin_note",
+		)
+	}
+	if settings.MaxImages > 0 && len(images) > settings.MaxImages {
+		images = images[:settings.MaxImages]
+	}
+	if title == "" {
+		title = description
+	}
+	if title == "" {
+		title = "抖音图文 " + noteID
+	}
+	return &core.ParseResult{
+		Platform: "douyin", PlatformName: "抖音", Kind: "images",
+		Title: title, Author: author, Cover: cover,
+		Description: description, SourceURL: sourceURL,
+		Items: images,
+		Extra: map[string]string{"作品号": noteID},
+	}, nil
 }
