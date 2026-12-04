@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>视频解析 · 一键去水印下载</title>
-  <link rel="stylesheet" href="/static/style.css?v=2" />
+  <link rel="stylesheet" href="/static/style.css?v=3" />
 </head>
 <body>
   <div class="aura aura-1"></div>
@@ -82,13 +82,12 @@
         <div id="player-error" class="player-error" hidden></div>
       </article>
 
-      <article class="panel links-card">
+      <article class="panel links-card" id="images-card" hidden>
         <div class="links-head">
-          <h3 id="links-title">下载地址</h3>
-          <span class="meta-text" id="links-count"></span>
+          <h3>图集</h3>
+          <span class="meta-text" id="images-count"></span>
         </div>
-        <ul id="links-list" class="links-list"></ul>
-        <div id="images-grid" class="images-grid" hidden></div>
+        <div id="images-grid" class="images-grid"></div>
       </article>
     </section>
 
@@ -100,6 +99,6 @@
   </main>
 
   <div id="toast" class="toast" hidden></div>
-  <script src="/static/app.js?v=2"></script>
+  <script src="/static/app.js?v=3"></script>
 </body>
 </html>

@@ -27,9 +27,8 @@ const el = {
   desc: document.getElementById('result-desc'),
   facts: document.getElementById('extra-facts'),
   warning: document.getElementById('warning-box'),
-  linksTitle: document.getElementById('links-title'),
-  linksCount: document.getElementById('links-count'),
-  linksList: document.getElementById('links-list'),
+  imagesCard: document.getElementById('images-card'),
+  imagesCount: document.getElementById('images-count'),
   imagesGrid: document.getElementById('images-grid'),
   playerCard: document.getElementById('player-card'),
   player: document.getElementById('player'),
@@ -244,12 +243,8 @@ function renderResult(data) {
   }
 
   const items = data.items || [];
-  const videos = items.filter((item) => item.kind === 'video');
   const images = items.filter((item) => item.kind === 'image');
 
-  el.linksTitle.textContent = videos.length ? '下载地址' : '可用内容';
-  el.linksCount.textContent = items.length ? `${items.length} 个` : '';
-  renderLinks(videos);
   renderImages(images, data.title);
   // 优先用 mp4 打开播放器：浏览器对 h264 支持最好，webm/VP9 在部分浏览器播不了。
   if (videos.length) {
@@ -257,44 +252,6 @@ function renderResult(data) {
     openPlayer(first, withFilename(first.download_url, first));
   }
   el.result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-}
-
-function renderLinks(items) {
-  el.linksList.innerHTML = '';
-  if (!items.length) {
-    const li = document.createElement('li');
-    li.className = 'link-item';
-    li.innerHTML = '<div class="link-main"><div class="link-title">没有可下载的媒体地址</div><div class="link-sub">看上方提示了解原因</div></div>';
-    el.linksList.appendChild(li);
-    return;
-  }
-  items.forEach((item) => {
-    const li = document.createElement('li');
-    li.className = 'link-item';
-    const sub = [item.ext ? item.ext.toUpperCase() : '', item.size_text, item.note]
-      .filter(Boolean)
-      .join(' · ');
-    const downloadUrl = withFilename(item.download_url, item);
-    li.innerHTML = `
-      <span class="quality">${escapeHtml(item.quality || '原画')}</span>
-      <div class="link-main">
-        <div class="link-title">${escapeHtml(item.kind === 'video' ? '视频源文件' : '媒体文件')}</div>
-        <div class="link-sub">${escapeHtml(sub || '未知大小')}</div>
-      </div>
-      <div class="link-actions">
-        <button class="mini ghost" type="button" data-play>播放</button>
-        <button class="mini ghost" type="button" data-copy="${escapeAttr(item.url)}">复制直链</button>
-        <a class="mini primary" href="${escapeAttr(downloadUrl)}" download>下载</a>
-      </div>`;
-    li.querySelector('[data-play]').addEventListener('click', () => {
-      openPlayer(item, downloadUrl);
-      el.playerCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    });
-    li.querySelector('[data-copy]').addEventListener('click', (event) => {
-      copyText(event.currentTarget.dataset.copy);
-    });
-    el.linksList.appendChild(li);
-  });
 }
 
 // 按 yt-dlp 提供的分轨档位渲染「合并高清」按钮。
@@ -349,7 +306,7 @@ async function startMerge(height, button) {
         el.playerQuality.textContent = '· ' + height + 'P（已合并）';
         el.playerError.hidden = true;
         el.playerCard.hidden = false;
-        el.playerDownload.href = fileUrl;
+        el.playerDownload.href = fileUrl.replace('&inline=true', '');
         el.player.src = fileUrl;
         el.player.load();
         el.playerCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -422,11 +379,12 @@ function onPlayerError() {
 
 function renderImages(images, title) {
   if (!images.length) {
-    el.imagesGrid.hidden = true;
+    el.imagesCard.hidden = true;
     el.imagesGrid.innerHTML = '';
     return;
   }
-  el.imagesGrid.hidden = false;
+  el.imagesCard.hidden = false;
+  el.imagesCount.textContent = images.length + ' 张';
   el.imagesGrid.innerHTML = images
     .map((item, index) => {
       const url = withFilename(item.download_url, item, `-${index + 1}`);
