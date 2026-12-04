@@ -1,18 +1,17 @@
-# Link2Media Go 版
+# Link2Media
 
-把 Python/FastAPI 版改写成 Go。前端 `web/` 原样保留，接口不变。
+链接转直链服务。支持 B 站、抖音、小红书、YouTube、X/Twitter、微博、知乎、GitHub。
 
-## 和 Python 版的区别
-
-- 后端是单个 Go 二进制，启动快，镜像里不需要 pip 装 FastAPI。
+- 后端是单个 Go 二进制，前端 `web/` 无构建步骤。
 - 下载代理自己处理跳转，每一跳都重新校验公网地址，防止公网 CDN 跳到内网。
-- YouTube / X 调用 yt-dlp 独立二进制。容器里没有 Python，也没有 pip。
-- 镜像内置 deno 作为 JS 运行时，ffmpeg 用于合并 YouTube 音视频分轨。
+- YouTube 用 yt-dlp 独立二进制，镜像内置 deno 作 JS 运行时。
+- 抖音走无签名直连接口，不依赖 Cookie 或 yt-dlp。
+- 镜像内置 ffmpeg，YouTube 高分视频在服务端合并音轨后提供在线播放。
 - B 站画质按高到低逐档降级，不会跳过 4K 档。
 
 ## 启动
 
-需要 Go 1.27。仓库不含 yt-dlp 二进制，也不用装 Python。先下载对应平台的独立文件：
+需要 Go 1.27。仓库不含 yt-dlp 二进制，先下载对应平台的独立文件：
 
 ```bash
 mkdir -p bin
@@ -55,7 +54,7 @@ docker compose up -d --build
 docker compose logs -f
 ```
 
-容器运行时只有 `debian:12-slim`、Go 二进制和 `/app/yt-dlp`，没有 Python。镜像自带 `--health` 健康检查。需要高画质分轨时，在 Dockerfile 里加 ffmpeg。
+容器运行时是 `debian:12-slim` + Go 二进制 + `/app/yt-dlp`，镜像自带 deno、ffmpeg 和 `--health` 健康检查。镜像里不需要 Python 环境。
 
 ## 后台管理
 
@@ -74,6 +73,8 @@ ADMIN_SESSION_SECRET=随机字符串
 改完配置要重启服务才生效。判断有没有读到，最省事的办法是 `curl 服务地址/api/config`，返回里的 `admin_enabled` 就是答案。
 
 后台可以改平台启用、解析限额、出站代理、站点 Cookie、签名密钥、自定义代码。保存后写入 `data/admin-config.json`，立即生效，重启后保留。容器版把当前目录的 `data` 挂到 `/app/data`，配置存在 compose 文件同目录，重建容器不会丢。
+
+「合并视频」面板显示服务端缓存的 mp4 数量和总大小，可以一键清理释放磁盘。合并文件存在 `data/merged/`，24 小时后自动清理。
 
 配置优先级：进程环境变量 > `data/admin-config.json` > `.env` > 默认值。用 Docker 注入的环境变量不会被后台覆盖。Cookie 和签名密钥在页面里不回显明文，留空表示保持不变。
 
@@ -118,8 +119,13 @@ go test ./...
 ## 接口
 
 - `GET /api/config`：平台清单和限额。
-- `POST /api/parse`：解析链接。
+- `POST /api/parse`：解析链接，返回 `items` 和可合并档位 `merge_heights`。
 - `GET /api/download`：带签名的下载代理。
+- `POST /api/merge`：提交服务端合并任务，传 `url` 和 `height`。
+- `GET /api/merge/status?id=`：查询合并进度。
+- `GET /api/merge/file?id=...&expires=...&sign=...`：播放或下载合并后的 mp4。
+
+后台接口需要登录：`GET /api/admin/merge/stats`、`POST /api/admin/merge/purge`。
 
 失败返回 `success: false` 加 `code`、`message`、`hint`。
 
@@ -146,6 +152,8 @@ Cookie 和密钥只留在后端。`/api/config` 不返回任何凭据。
 
 ## 已知限制
 
-- yt-dlp 独立二进制内部仍带 Python 运行时，只是不需要单独安装 Python 环境。要彻底纯 Go，得换 lux 或砍掉 YouTube / X。
+- YouTube 依赖 yt-dlp 独立二进制，内部自带 Python 运行时；本机不需要装 Python。
+- 抖音走公开接口，私密、地区限制或已删除的作品解析不了。直链有效期约 1-2 小时，过期重新解析。
+- 自动合并最高档会下载完整视频和音轨，占用服务器流量和磁盘。InstaBox 免费档每月 100GB 出站，注意用量。
 - 没有鉴权和限流。公开部署要在前面加反向代理。
 - 仓库没有 LICENSE，二次分发前先确认授权。
