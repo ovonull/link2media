@@ -339,3 +339,11 @@ func TestDouyinImageExcludesAvatar(t *testing.T) {
 		t.Fatalf("匹配到的不是签名 CDN：%s", matches[0])
 	}
 }
+
+func TestDecodeDouyinURLAmp(t *testing.T) {
+	raw := "https://p9-sign.douyinpic.com/a.webp?x-expires=1&amp;x-signature=ABC&amp;from=2"
+	want := "https://p9-sign.douyinpic.com/a.webp?x-expires=1&x-signature=ABC&from=2"
+	if got := decodeDouyinURL(raw); got != want {
+		t.Fatalf("&amp; 未还原：\n got: %s\nwant: %s", got, want)
+	}
+}

@@ -220,6 +220,11 @@ func decodeDouyinURL(raw string) string {
 	raw = strings.ReplaceAll(raw, `\u002F`, `/`)
 	raw = strings.ReplaceAll(raw, `\u002f`, `/`)
 	raw = strings.ReplaceAll(raw, `\/`, `/`)
+	// 页面 HTML 里 & 常写成 &amp;（有时双重转义）。不还原会让参数名变成
+	// amp;x-expires，签名失效。循环处理直到没有实体。
+	for strings.Contains(raw, "&amp;") {
+		raw = strings.ReplaceAll(raw, "&amp;", "&")
+	}
 	return strings.TrimSpace(raw)
 }
 
