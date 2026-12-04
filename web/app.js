@@ -243,6 +243,7 @@ function renderResult(data) {
   }
 
   const items = data.items || [];
+  const videos = items.filter((item) => item.kind === 'video');
   const images = items.filter((item) => item.kind === 'image');
 
   renderImages(images, data.title);
