@@ -310,3 +310,18 @@ func TestDouyinImageURLNoJSONLeak(t *testing.T) {
 		t.Fatalf("URL 被污染：%s", url)
 	}
 }
+
+func TestDouyinImageKey(t *testing.T) {
+	u1 := "https://p3-sign.douyinpic.com/tos-cn-i-0813c001/ABC123~tplv-a:540:q75.webp?x-expires=1"
+	u2 := "https://p9-sign.douyinpic.com/tos-cn-i-0813c001/ABC123~tplv-b:1080:q75.webp?x-signature=xyz"
+	u3 := "https://p9-sign.douyinpic.com/tos-cn-i-0813c001/DIFF456~tplv-a:540:q75.webp"
+	if douyinImageKey(u1) != "ABC123" {
+		t.Fatalf("key1 不对：%s", douyinImageKey(u1))
+	}
+	if douyinImageKey(u1) != douyinImageKey(u2) {
+		t.Fatal("同图不同节点/尺寸应去重")
+	}
+	if douyinImageKey(u1) == douyinImageKey(u3) {
+		t.Fatal("不同图不该合并")
+	}
+}

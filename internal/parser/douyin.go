@@ -269,12 +269,9 @@ func (p *DouyinParser) parseNote(ctx context.Context, client *http.Client, noteI
 			if i := strings.IndexAny(url, `\"`); i > 0 {
 				url = url[:i]
 			}
-			// 同一张图会有 540/1080 等多种尺寸，按 ~tplv 前的路径去重。
-			key := url
-			if i := strings.Index(url, "~tplv"); i > 0 {
-				key = url[:i]
-			}
-			if seen[key] || url == "" {
+			// 同一张图在多节点(p3/p9)、多尺寸(~tplv)重复出现，按对象 ID 去重。
+			key := douyinImageKey(url)
+			if key == "" || seen[key] {
 				continue
 			}
 			seen[key] = true
@@ -314,4 +311,26 @@ func (p *DouyinParser) parseNote(ctx context.Context, client *http.Client, noteI
 		Items: images,
 		Extra: map[string]string{"作品号": noteID},
 	}, nil
+}
+
+// douyinImageKey 取图片对象 ID 作去重键，跟 CDN 节点和尺寸无关。
+// https://p9-sign.douyinpic.com/tos-cn-i-0813c001/ABC~tplv-xxx.webp?sig → ABC
+func douyinImageKey(rawURL string) string {
+	// 去掉查询串。
+	if i := strings.Index(rawURL, "?"); i > 0 {
+		rawURL = rawURL[:i]
+	}
+	// 取路径最后一段。
+	if i := strings.LastIndex(rawURL, "/"); i >= 0 {
+		rawURL = rawURL[i+1:]
+	}
+	// 去掉尺寸后缀。
+	if i := strings.Index(rawURL, "~tplv"); i > 0 {
+		rawURL = rawURL[:i]
+	}
+	// 去掉扩展名。
+	if i := strings.LastIndex(rawURL, "."); i > 0 {
+		rawURL = rawURL[:i]
+	}
+	return rawURL
 }
