@@ -105,7 +105,7 @@ func NewHandler(settings config.Settings, parseClient, downloadClient *http.Clie
 	mux.HandleFunc("POST /api/admin/config", h.withAuth(h.saveAdminConfig))
 	mux.HandleFunc("GET /api/admin/status", h.withAuth(h.adminStatus))
 	mux.HandleFunc("GET /admin", h.adminPage)
-	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.Dir(settings.WebDir))))
+	mux.Handle("GET /static/", http.StripPrefix("/static/", noCacheFiles(http.Dir(settings.WebDir))))
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {
 			http.NotFound(w, r)
@@ -384,4 +384,14 @@ func durationText(seconds int) string {
 func ffmpegAvailable() bool {
 	_, err := exec.LookPath("ffmpeg")
 	return err == nil
+}
+
+// noCacheFiles 让静态资源每次都回源校验，避免浏览器缓存旧版 JS/CSS。
+// 服务本身很轻，这点开销可以忽略。
+func noCacheFiles(root http.FileSystem) http.Handler {
+	fileServer := http.FileServer(root)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache, must-revalidate")
+		fileServer.ServeHTTP(w, r)
+	})
 }
