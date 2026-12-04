@@ -109,11 +109,14 @@ func TestWriteNetscapeCookies(t *testing.T) {
 	if !strings.HasPrefix(text, "# Netscape HTTP Cookie File\n") {
 		t.Fatalf("缺少 Netscape 头：%s", text)
 	}
-	if !strings.Contains(text, ".youtube.com\tTRUE\t/\tTRUE\t0\tVISITOR_INFO1_LIVE\tabc123\n") {
+	if !strings.Contains(text, ".youtube.com\tTRUE\t/\tTRUE\t") || !strings.Contains(text, "\tVISITOR_INFO1_LIVE\tabc123\n") {
 		t.Fatalf("cookie 行格式不对：%s", text)
 	}
-	if !strings.Contains(text, ".youtube.com\tTRUE\t/\tTRUE\t0\tYSC\txyz\n") {
+	if !strings.Contains(text, "\tYSC\txyz\n") {
 		t.Fatalf("第二个 cookie 丢失：%s", text)
+	}
+	if strings.Contains(text, "\tTRUE\t0\t") {
+		t.Fatalf("过期时间不能是 0，否则 http.cookiejar 会丢弃 cookie：%s", text)
 	}
 	if strings.Contains(text, "broken") {
 		t.Fatalf("无 value 的项应被跳过：%s", text)
@@ -221,7 +224,7 @@ func TestDouyinCookieUsesDouyinDomain(t *testing.T) {
 	}
 	data, _ := os.ReadFile(path)
 	text := string(data)
-	if !strings.Contains(text, ".douyin.com\tTRUE\t/\tTRUE\t0\tmsToken\tabc\n") {
+	if !strings.Contains(text, ".douyin.com\tTRUE\t/\tTRUE\t") || !strings.Contains(text, "\tmsToken\tabc\n") {
 		t.Fatalf("抖音 Cookie 域名不对：%s", text)
 	}
 	if strings.Contains(text, ".youtube.com") {

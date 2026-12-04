@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"link2media/internal/config"
 	"link2media/internal/core"
@@ -175,6 +176,9 @@ func writeNetscapeCookies(path, raw, domain string) error {
 	}
 	var b strings.Builder
 	b.WriteString("# Netscape HTTP Cookie File\n")
+	// 过期时间必须是未来时间戳。写 0 的话 http.cookiejar 会把所有 Cookie
+	// 当成已过期直接丢弃，yt-dlp 一个都读不到。给 10 年，够用了。
+	expires := strconv.FormatInt(time.Now().AddDate(10, 0, 0).Unix(), 10)
 	for _, part := range strings.Split(raw, ";") {
 		part = strings.TrimSpace(part)
 		if part == "" {
@@ -186,7 +190,7 @@ func writeNetscapeCookies(path, raw, domain string) error {
 		if !ok || name == "" {
 			continue
 		}
-		b.WriteString(domain + "\tTRUE\t/\tTRUE\t0\t" + name + "\t" + value + "\n")
+		b.WriteString(domain + "\tTRUE\t/\tTRUE\t" + expires + "\t" + name + "\t" + value + "\n")
 	}
 	return os.WriteFile(path, []byte(b.String()), 0o600)
 }
