@@ -23,6 +23,10 @@ var (
 	douyinNumericPattern = regexp.MustCompile(`/(?:share/)?video/(\d{15,25})`)
 	douyinURIPattern     = regexp.MustCompile(`"play_addr":\{"uri":"([^"]+)"`)
 	douyinURIFallback    = regexp.MustCompile(`"uri":"(v[0-9a-z]{10,})"`)
+	douyinOGTitle        = regexp.MustCompile(`(?i)<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)`)
+	douyinOGImage        = regexp.MustCompile(`(?i)<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)`)
+	douyinOGDesc         = regexp.MustCompile(`(?i)<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)`)
+	douyinAuthor         = regexp.MustCompile(`"nickname":"([^"]{1,80})"`)
 )
 
 type DouyinParser struct{}
@@ -64,8 +68,9 @@ func (p *DouyinParser) Parse(ctx context.Context, rawURL string, client *http.Cl
 		return nil, core.NewError("没有从链接里识别到视频编号", "请复制抖音 App 分享链接或 www.douyin.com/video/ 开头的地址", "")
 	}
 
-	// 尝试多个页面拿 video_id（uri）。带后台 Cookie，登录态页面才有数据。
+	// 尝试多个页面拿 video_id（uri），顺带抓标题/封面/作者。带后台 Cookie。
 	videoID := ""
+	title, cover, description, author := "", "", "", ""
 	pages := []string{
 		"https://www.douyin.com/video/" + numericID,
 		"https://www.iesdouyin.com/share/video/" + numericID + "/",
@@ -76,6 +81,26 @@ func (p *DouyinParser) Parse(ctx context.Context, rawURL string, client *http.Cl
 			continue
 		}
 		html := string(data)
+		if title == "" {
+			if match := douyinOGTitle.FindStringSubmatch(html); len(match) > 1 {
+				title = strings.TrimSpace(match[1])
+			}
+		}
+		if cover == "" {
+			if match := douyinOGImage.FindStringSubmatch(html); len(match) > 1 {
+				cover = match[1]
+			}
+		}
+		if description == "" {
+			if match := douyinOGDesc.FindStringSubmatch(html); len(match) > 1 {
+				description = strings.TrimSpace(match[1])
+			}
+		}
+		if author == "" {
+			if match := douyinAuthor.FindStringSubmatch(html); len(match) > 1 {
+				author = match[1]
+			}
+		}
 		if match := douyinURIPattern.FindStringSubmatch(html); len(match) > 1 {
 			videoID = match[1]
 			break
@@ -84,6 +109,12 @@ func (p *DouyinParser) Parse(ctx context.Context, rawURL string, client *http.Cl
 			videoID = match[1]
 			break
 		}
+	}
+	if title == "" {
+		title = description
+	}
+	if title == "" {
+		title = "抖音作品 " + numericID
 	}
 	if videoID == "" {
 		hint := "公开视频也可能需要验证；请稍后重试，或在 App 里保存后上传文件"
@@ -136,8 +167,8 @@ func (p *DouyinParser) Parse(ctx context.Context, rawURL string, client *http.Cl
 	height := map[string]int{"540p": 540, "720p": 720, "1080p": 1080}[ratio]
 	return &core.ParseResult{
 		Platform: "douyin", PlatformName: "抖音", Kind: "video",
-		Title:     "抖音作品 " + numericID,
-		SourceURL: rawURL,
+		Title: title, Author: author, Cover: cover,
+		Description: description, SourceURL: rawURL,
 		Items: []core.MediaItem{{
 			URL: cdnURL, Kind: "video", Quality: ratio,
 			Height: height, Ext: "mp4", Note: "无水印",

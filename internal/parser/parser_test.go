@@ -228,3 +228,26 @@ func TestDouyinCookieUsesDouyinDomain(t *testing.T) {
 		t.Fatalf("不应混入 YouTube 域名：%s", text)
 	}
 }
+
+func TestDouyinMetaExtraction(t *testing.T) {
+	html := `<meta property="og:title" content="测试视频标题">
+	<meta property="og:image" content="https://p.example.com/cover.jpg">
+	<meta property="og:description" content="视频简介">
+	"author":{"nickname":"测试作者"}`
+	title := douyinOGTitle.FindStringSubmatch(html)
+	cover := douyinOGImage.FindStringSubmatch(html)
+	desc := douyinOGDesc.FindStringSubmatch(html)
+	author := douyinAuthor.FindStringSubmatch(html)
+	if len(title) < 2 || title[1] != "测试视频标题" {
+		t.Fatalf("标题提取失败：%v", title)
+	}
+	if len(cover) < 2 || cover[1] != "https://p.example.com/cover.jpg" {
+		t.Fatalf("封面提取失败：%v", cover)
+	}
+	if len(desc) < 2 || desc[1] != "视频简介" {
+		t.Fatalf("描述提取失败：%v", desc)
+	}
+	if len(author) < 2 || author[1] != "测试作者" {
+		t.Fatalf("作者提取失败：%v", author)
+	}
+}
