@@ -34,7 +34,8 @@ var (
 	douyinCoverDirect    = regexp.MustCompile(`"(?:origin_cover|cover|thumbnail)":"(https?:[^" ]+)"`)
 	douyinTitleTag       = regexp.MustCompile(`(?i)<title>([^<]{1,200})</title>`)
 	// 页面里 URL 是 JSON 转义的（https://u002F//u002Fp3-...webp），允许反斜杠和 u002F。
-	douyinImageURL = regexp.MustCompile(`https?:[^" <]+?douyinpic\.com[^" <]+?\.(?:webp|jpg|jpeg|png|heic)[^" <]*`)
+	// 允许 \u002F 里的反斜杠，但用逗号/右花括号挡住 JSON 残余。
+	douyinImageURL = regexp.MustCompile(`https?:[^" <,}]+?douyinpic\.com[^" <,}]+?\.(?:webp|jpg|jpeg|png|heic)[^" <,}]*`)
 )
 
 type DouyinParser struct{}
@@ -264,6 +265,10 @@ func (p *DouyinParser) parseNote(ctx context.Context, client *http.Client, noteI
 		}
 		for _, match := range douyinImageURL.FindAllString(html, -1) {
 			url := decodeDouyinURL(match)
+			// 尾部可能残留 JSON 的转义引号，截到第一个反斜杠或引号。
+			if i := strings.IndexAny(url, `\"`); i > 0 {
+				url = url[:i]
+			}
 			// 同一张图会有 540/1080 等多种尺寸，按 ~tplv 前的路径去重。
 			key := url
 			if i := strings.Index(url, "~tplv"); i > 0 {

@@ -293,3 +293,20 @@ func TestDouyinImageURLPattern(t *testing.T) {
 		t.Fatalf("解码后的图片 URL 不对：%s", got)
 	}
 }
+
+func TestDouyinImageURLNoJSONLeak(t *testing.T) {
+	bs := "\\"
+	// URL 后面紧跟 JSON 的引号和逗号，正则不能把它们吞进去。
+	html := `"url_list":["https:` + bs + `u002F` + bs + `u002Fp3-sign.douyinpic.com` + bs + `u002Fa.webp?x-expires=1&x-signature=ABC` + bs + `"],"uri":"v123"`
+	matches := douyinImageURL.FindAllString(html, -1)
+	if len(matches) != 1 {
+		t.Fatalf("应只匹配 1 个 URL，实际 %d：%v", len(matches), matches)
+	}
+	url := decodeDouyinURL(matches[0])
+	if i := strings.IndexAny(url, `\"`); i > 0 {
+		url = url[:i]
+	}
+	if url != "https://p3-sign.douyinpic.com/a.webp?x-expires=1&x-signature=ABC" {
+		t.Fatalf("URL 被污染：%s", url)
+	}
+}
