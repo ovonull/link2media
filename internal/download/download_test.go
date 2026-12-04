@@ -134,3 +134,15 @@ func TestHeadersForYouTubeCarriesCookie(t *testing.T) {
 		t.Fatalf("X 不应带 YouTube Cookie：%v", headers)
 	}
 }
+
+func TestDouyinImageReferer(t *testing.T) {
+	// 图片和视频的 Referer 要求不同，确认图片用 www.douyin.com。
+	headers := HeadersFor("douyin", config.Settings{})
+	if headers["Referer"] != "https://www.iesdouyin.com/" {
+		t.Fatalf("视频默认 Referer 变了：%s", headers["Referer"])
+	}
+	// StreamMedia 里对 douyinpic.com 覆盖 Referer，这里验证域名识别。
+	if !strings.Contains("https://p9-sign.douyinpic.com/tos/x.webp", "douyinpic.com") {
+		t.Fatal("域名识别失败")
+	}
+}

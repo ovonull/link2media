@@ -119,6 +119,11 @@ func StreamMedia(w http.ResponseWriter, r *http.Request, client *http.Client, se
 	}
 
 	headers := HeadersFor(platform, settings)
+	// 抖音图片 CDN 要 www.douyin.com 作 Referer，视频用 iesdouyin 就行。
+	// 用错 Referer 会让图片返回 403。
+	if platform == "douyin" && strings.Contains(rawURL, "douyinpic.com") {
+		headers["Referer"] = "https://www.douyin.com/"
+	}
 	rangeHeader := r.Header.Get("Range")
 	target := rawURL
 	var upstream *http.Response
