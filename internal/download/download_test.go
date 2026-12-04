@@ -155,3 +155,30 @@ func TestCloneHeaders(t *testing.T) {
 		t.Fatal("cloneHeaders 修改了原 map")
 	}
 }
+
+func TestDouyinNodeVariants(t *testing.T) {
+	raw := "https://p26-sign.douyinpic.com/tos-cn-i-0813/ABC.webp?x-signature=xyz"
+	variants := douyinNodeVariants(raw)
+	if len(variants) != 5 {
+		t.Fatalf("应生成 4 个候选节点，实际 %d：%v", len(variants), variants)
+	}
+	if variants[0] != raw {
+		t.Fatal("第一个候选应是原 URL")
+	}
+	found := false
+	for _, v := range variants[1:] {
+		if strings.Contains(v, "p9-sign.douyinpic.com") {
+			found = true
+		}
+		if !strings.Contains(v, "x-signature=xyz") {
+			t.Fatalf("换节点后丢了签名参数：%s", v)
+		}
+	}
+	if !found {
+		t.Fatal("缺少 p9 候选节点")
+	}
+	// 非抖音图片不生成候选。
+	if got := douyinNodeVariants("https://example.com/a.jpg"); len(got) != 1 {
+		t.Fatalf("非抖音图片不该有候选：%v", got)
+	}
+}

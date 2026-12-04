@@ -17,7 +17,7 @@ import (
 	"link2media/internal/util"
 )
 
-const maxRedirects = 5
+const maxRedirects = 10
 
 var (
 	redirectCodes = map[int]bool{301: true, 302: true, 303: true, 307: true, 308: true}
@@ -123,6 +123,11 @@ func StreamMedia(w http.ResponseWriter, r *http.Request, client *http.Client, se
 	// 抖音图片 CDN 的 Referer 要求不统一，403 时换着试。
 	// 登录 Cookie 发给图片 CDN 没意义，去掉。
 	isDouyinImage := platform == "douyin" && strings.Contains(rawURL, "douyinpic.com")
+	// 抖音图片签名只对路径+参数生效，不含域名。某节点连不上时换其它节点。
+	targets := []string{rawURL}
+	if isDouyinImage {
+		targets = douyinNodeVariants(rawURL)
+	}
 	var retryVariants []map[string]string
 	if isDouyinImage {
 		for _, referer := range []string{"https://www.douyin.com/", "https://www.iesdouyin.com/", ""} {
@@ -136,7 +141,8 @@ func StreamMedia(w http.ResponseWriter, r *http.Request, client *http.Client, se
 			retryVariants = append(retryVariants, variant)
 		}
 	}
-	target := rawURL
+	target := targets[0]
+	targetIndex := 0
 	var upstream *http.Response
 	for hop := 0; hop <= maxRedirects; hop++ {
 		req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, target, nil)
@@ -144,7 +150,18 @@ func StreamMedia(w http.ResponseWriter, r *http.Request, client *http.Client, se
 			return err
 		}
 		req.Header = headersForRequest(headers, rangeHeader)
-		resp, err := client.Do(req)
+		// 网络错误（TLS 握手超时、连接重置）重试几次。抖音 CDN 节点偶发连不上。
+		resp, err := doWithRetry(client, req, 2)
+		if err != nil && len(targets) > 1 {
+			// 当前节点连不上，换下一个节点重试整轮。
+			_ = resp
+			targetIndex++
+			if targetIndex < len(targets) {
+				target = targets[targetIndex]
+				continue
+			}
+			return err
+		}
 		if err != nil {
 			return err
 		}
@@ -171,6 +188,27 @@ func StreamMedia(w http.ResponseWriter, r *http.Request, client *http.Client, se
 	}
 	defer upstream.Body.Close()
 	// 抖音图片 403 时换 Referer 重试。同一个 resp 已 defer 关闭，重试用新请求。
+	if upstream.StatusCode == http.StatusForbidden && len(targets) > 1 {
+		for _, nextTarget := range targets[1:] {
+			retryHeaders := cloneHeaders(headers)
+			delete(retryHeaders, "Cookie")
+			req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, nextTarget, nil)
+			if err != nil {
+				continue
+			}
+			req.Header = headersForRequest(retryHeaders, "")
+			resp, err := client.Do(req)
+			if err != nil {
+				continue
+			}
+			if resp.StatusCode < 400 {
+				_ = upstream.Body.Close()
+				upstream = resp
+				break
+			}
+			_ = resp.Body.Close()
+		}
+	}
 	if upstream.StatusCode == http.StatusForbidden && isDouyinImage {
 		for _, variant := range retryVariants {
 			req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, target, nil)
@@ -237,4 +275,44 @@ func cloneHeaders(src map[string]string) map[string]string {
 		dst[k] = v
 	}
 	return dst
+}
+
+// doWithRetry 对网络层错误重试。响应已收到（含 4xx/5xx）不重试。
+func doWithRetry(client *http.Client, req *http.Request, attempts int) (*http.Response, error) {
+	var lastErr error
+	for i := 0; i < attempts; i++ {
+		if i > 0 {
+			select {
+			case <-req.Context().Done():
+				return nil, req.Context().Err()
+			case <-time.After(time.Duration(i) * 300 * time.Millisecond):
+			}
+		}
+		// 每次重试要重建 body（GET 无 body，但 hdr 保持不变）。
+		clone := req.Clone(req.Context())
+		resp, err := client.Do(clone)
+		if err == nil {
+			return resp, nil
+		}
+		lastErr = err
+	}
+	return nil, lastErr
+}
+
+// douyinNodeVariants 生成抖音图片 CDN 的节点候选。
+// p26-sign.douyinpic.com → p3-sign / p9-sign / p11-sign，签名对路径生效，换域名通常仍可访问。
+func douyinNodeVariants(rawURL string) []string {
+	result := []string{rawURL}
+	nodePattern := regexp.MustCompile(`([0-9]+)-sign\.douyinpic\.com`)
+	loc := nodePattern.FindStringIndex(rawURL)
+	if loc == nil {
+		return result
+	}
+	for _, node := range []string{"p3", "p9", "p11", "p26"} {
+		candidate := rawURL[:loc[0]] + node + "-sign.douyinpic.com" + rawURL[loc[1]:]
+		if candidate != rawURL {
+			result = append(result, candidate)
+		}
+	}
+	return result
 }
