@@ -64,6 +64,7 @@ func Shape(result *core.ParseResult, settings config.Settings) map[string]any {
 		"duration": durationOrNil(duration), "duration_text": util.FormatDuration(duration),
 		"description": result.Description, "source_url": result.SourceURL,
 		"extra": result.Extra, "warning": strings.Join(nonEmpty(warnings), "；"), "items": items,
+		"merge_heights": result.MergeHeights,
 	}
 }
 

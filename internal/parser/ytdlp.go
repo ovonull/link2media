@@ -80,7 +80,8 @@ func (p *YtDlpParser) Parse(ctx context.Context, rawURL string, client *http.Cli
 	}
 	return &core.ParseResult{
 		Platform: p.key, PlatformName: p.name, Kind: "video",
-		Title: info.Title, Author: firstNonEmpty(info.Uploader, info.Channel),
+		MergeHeights: mergeHeights(info.Formats),
+		Title:        info.Title, Author: firstNonEmpty(info.Uploader, info.Channel),
 		Avatar: info.ChannelThumbnail, Cover: info.Thumbnail,
 		Duration: int(info.Duration), Description: truncate(info.Description, 500),
 		SourceURL: rawURL, Items: items,
@@ -301,4 +302,27 @@ func translateYtError(err error, stderr string, hasProxy bool) error {
 		message = message[:160]
 	}
 	return core.NewError("解析失败："+message, "如果是网络问题，检查 PROXY 配置；其余情况可稍后重试", "")
+}
+
+// mergeHeights 收集所有视频轨的画质档位，供服务端合并使用。
+// 这些轨通常没有音频，不能直接播放，但和音轨合并后就是高画质。
+func mergeHeights(formats []map[string]any) []int {
+	seen := map[int]bool{}
+	heights := []int{}
+	for _, item := range formats {
+		if !hasVideo(item) || !isDirectMedia(item) {
+			continue
+		}
+		h := intVal(item["height"])
+		if h < 480 || seen[h] {
+			continue
+		}
+		seen[h] = true
+		heights = append(heights, h)
+	}
+	sort.Sort(sort.Reverse(sort.IntSlice(heights)))
+	if len(heights) > 6 {
+		heights = heights[:6]
+	}
+	return heights
 }

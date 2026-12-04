@@ -156,3 +156,18 @@ func TestPickYTItemsSetsVideoKind(t *testing.T) {
 		}
 	}
 }
+
+func TestMergeHeightsCollectsTracks(t *testing.T) {
+	formats := []map[string]any{
+		{"height": 2160, "vcodec": "vp9", "acodec": "none", "ext": "webm"},
+		{"height": 1080, "vcodec": "avc1", "acodec": "none", "ext": "mp4"},
+		{"height": 720, "vcodec": "avc1", "acodec": "mp4a", "ext": "mp4"},
+		{"height": 360, "vcodec": "avc1", "acodec": "mp4a", "ext": "mp4"},
+		{"height": 240, "vcodec": "avc1", "acodec": "none", "ext": "mp4"},
+		{"height": 480, "vcodec": "avc1", "acodec": "none", "ext": "mhtml"},
+	}
+	got := mergeHeights(formats)
+	if len(got) != 3 || got[0] != 2160 || got[1] != 1080 || got[2] != 720 {
+		t.Fatalf("档位应降序且只含 >=480 的直连视频轨：%v", got)
+	}
+}

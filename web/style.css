@@ -448,3 +448,7 @@ textarea#link-input::placeholder { color: var(--text-dim); }
   .player-card video { max-height: 56vh; }
   .player-head { flex-wrap: wrap; }
 }
+
+.merge-bar { display: flex; align-items: center; gap: 12px; margin-top: 12px; flex-wrap: wrap; font-size: 13px; color: var(--sub); }
+.merge-options { display: flex; gap: 8px; flex-wrap: wrap; }
+.merge-options button { cursor: pointer; }

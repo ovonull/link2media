@@ -36,6 +36,8 @@ const el = {
   playerClose: document.getElementById('player-close'),
   playerAutoplay: document.getElementById('player-autoplay'),
   playerError: document.getElementById('player-error'),
+  mergeBar: document.getElementById('merge-bar'),
+  mergeOptions: document.getElementById('merge-options'),
   limits: document.getElementById('limits-text'),
   toast: document.getElementById('toast'),
 };
@@ -193,6 +195,7 @@ function renderResult(data) {
   el.result.hidden = false;
   state.lastTitle = data.title || '';
   state.lastUrl = data.source_url || '';
+  renderMergeOptions(data.merge_heights || []);
 
   el.cover.src = data.cover || '';
   if (!data.cover) el.cover.style.display = 'none';
@@ -276,17 +279,10 @@ function renderLinks(items) {
         <div class="link-sub">${escapeHtml(sub || '未知大小')}</div>
       </div>
       <div class="link-actions">
-        <button class="mini ghost" type="button" data-merge>合并高清</button>
         <button class="mini ghost" type="button" data-play>播放</button>
         <button class="mini ghost" type="button" data-copy="${escapeAttr(item.url)}">复制直链</button>
         <a class="mini primary" href="${escapeAttr(downloadUrl)}" download>下载</a>
       </div>`;
-    const mergeBtn = li.querySelector('[data-merge]');
-    if (item.height >= 480 && state.config?.merge_enabled) {
-      mergeBtn.addEventListener('click', () => startMerge(item, mergeBtn));
-    } else {
-      mergeBtn.hidden = true;
-    }
     li.querySelector('[data-play]').addEventListener('click', () => {
       openPlayer(item, downloadUrl);
       el.playerCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -298,9 +294,26 @@ function renderLinks(items) {
   });
 }
 
+// 按 yt-dlp 提供的分轨档位渲染「合并高清」按钮。
+function renderMergeOptions(heights) {
+  el.mergeOptions.innerHTML = '';
+  const enabled = !!state.config?.merge_enabled && heights.length > 0;
+  el.mergeBar.hidden = !enabled;
+  if (!enabled) return;
+  heights.forEach((height) => {
+    const button = document.createElement('button');
+    button.className = 'mini ghost';
+    button.type = 'button';
+    button.dataset.label = height + 'P';
+    button.textContent = height + 'P';
+    button.addEventListener('click', () => startMerge(height, button));
+    el.mergeOptions.appendChild(button);
+  });
+}
+
 // 服务端合并音视频分轨，完成后用合并后的 mp4 打开播放器。
-async function startMerge(item, button) {
-  const original = button.textContent;
+async function startMerge(height, button) {
+  const original = button.dataset.label || button.textContent;
   button.disabled = true;
   button.textContent = '提交中…';
   try {
@@ -324,7 +337,7 @@ async function startMerge(item, button) {
       if (task.status === 'done') {
         button.textContent = '已完成';
         const fileUrl = `/api/merge/file?id=${encodeURIComponent(taskId)}&expires=${expires}&sign=${encodeURIComponent(sign)}&inline=true`;
-        el.playerQuality.textContent = '· ' + (item.quality || '') + '（已合并）';
+        el.playerQuality.textContent = '· ' + height + 'P（已合并）';
         el.playerError.hidden = true;
         el.playerCard.hidden = false;
         el.playerDownload.href = fileUrl;

@@ -24,19 +24,20 @@ type MediaItem struct {
 }
 
 type ParseResult struct {
-	Platform    string
+	Platform     string
 	PlatformName string
-	Kind        string
-	Title       string
-	Author      string
-	Avatar      string
-	Cover       string
-	Duration    int
-	Description string
-	SourceURL   string
-	Items       []MediaItem
-	Extra       map[string]string
-	Warning     string
+	Kind         string
+	Title        string
+	Author       string
+	Avatar       string
+	Cover        string
+	Duration     int
+	Description  string
+	SourceURL    string
+	Items        []MediaItem
+	Extra        map[string]string
+	Warning      string
+	MergeHeights []int // 可服务端合并的视频轨档位（YouTube 分轨）
 }
 
 type PlatformError struct {
