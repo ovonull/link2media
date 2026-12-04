@@ -251,3 +251,16 @@ func TestDouyinMetaExtraction(t *testing.T) {
 		t.Fatalf("作者提取失败：%v", author)
 	}
 }
+
+func TestDecodeDouyinURL(t *testing.T) {
+	bs := "\\"
+	raw := "https:" + bs + "u002F" + bs + "u002F" + "p11-sign.douyinpic.com" + bs + "u002F" + "cover.webp?sc=cover"
+	want := "https://p11-sign.douyinpic.com/cover.webp?sc=cover"
+	if got := decodeDouyinURL(raw); got != want {
+		t.Fatalf("解码失败：\n got: %s\nwant: %s", got, want)
+	}
+	raw2 := "https:" + bs + "/" + bs + "/" + "example.com" + bs + "/" + "a.jpg"
+	if got := decodeDouyinURL(raw2); got != "https://example.com/a.jpg" {
+		t.Fatalf("反斜杠转义解码失败：%s", got)
+	}
+}

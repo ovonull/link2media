@@ -112,9 +112,9 @@ func (p *DouyinParser) Parse(ctx context.Context, rawURL string, client *http.Cl
 		}
 		if cover == "" {
 			if match := douyinCoverList.FindStringSubmatch(html); len(match) > 1 {
-				cover = strings.ReplaceAll(match[1], `\/`, `/`)
+				cover = decodeDouyinURL(match[1])
 			} else if match := douyinCoverDirect.FindStringSubmatch(html); len(match) > 1 {
-				cover = strings.ReplaceAll(match[1], `\/`, `/`)
+				cover = decodeDouyinURL(match[1])
 			}
 		}
 		if title == "" {
@@ -199,4 +199,13 @@ func (p *DouyinParser) Parse(ctx context.Context, rawURL string, client *http.Cl
 		}},
 		Extra: map[string]string{"作品号": numericID},
 	}, nil
+}
+
+// decodeDouyinURL 还原抖音页面 JSON 里的转义斜杠。
+// 页面里 https:// 常被写成 https:/u002F/u002F 或 https:////，直接用浏览器会 404。
+func decodeDouyinURL(raw string) string {
+	raw = strings.ReplaceAll(raw, `\u002F`, `/`)
+	raw = strings.ReplaceAll(raw, `\u002f`, `/`)
+	raw = strings.ReplaceAll(raw, `\/`, `/`)
+	return strings.TrimSpace(raw)
 }
