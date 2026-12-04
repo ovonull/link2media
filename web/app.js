@@ -192,6 +192,7 @@ function renderResult(data) {
   hideStatus();
   el.result.hidden = false;
   state.lastTitle = data.title || '';
+  state.lastUrl = data.source_url || '';
 
   el.cover.src = data.cover || '';
   if (!data.cover) el.cover.style.display = 'none';
@@ -244,9 +245,9 @@ function renderResult(data) {
   el.linksCount.textContent = items.length ? `${items.length} 个` : '';
   renderLinks(videos);
   renderImages(images, data.title);
-  // 解析完成即展示播放器（首个视频），但不自动播放，由用户点原生控件开始。
+  // 优先用 mp4 打开播放器：浏览器对 h264 支持最好，webm/VP9 在部分浏览器播不了。
   if (videos.length) {
-    const first = videos[0];
+    const first = videos.find((item) => String(item.ext || '').toLowerCase() === 'mp4') || videos[0];
     openPlayer(first, withFilename(first.download_url, first));
   }
   el.result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -275,14 +276,74 @@ function renderLinks(items) {
         <div class="link-sub">${escapeHtml(sub || '未知大小')}</div>
       </div>
       <div class="link-actions">
+        <button class="mini ghost" type="button" data-merge>合并高清</button>
+        <button class="mini ghost" type="button" data-play>播放</button>
         <button class="mini ghost" type="button" data-copy="${escapeAttr(item.url)}">复制直链</button>
         <a class="mini primary" href="${escapeAttr(downloadUrl)}" download>下载</a>
       </div>`;
+    const mergeBtn = li.querySelector('[data-merge]');
+    if (item.height >= 480 && state.config?.merge_enabled) {
+      mergeBtn.addEventListener('click', () => startMerge(item, mergeBtn));
+    } else {
+      mergeBtn.hidden = true;
+    }
+    li.querySelector('[data-play]').addEventListener('click', () => {
+      openPlayer(item, downloadUrl);
+      el.playerCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
     li.querySelector('[data-copy]').addEventListener('click', (event) => {
       copyText(event.currentTarget.dataset.copy);
     });
     el.linksList.appendChild(li);
   });
+}
+
+// 服务端合并音视频分轨，完成后用合并后的 mp4 打开播放器。
+async function startMerge(item, button) {
+  const original = button.textContent;
+  button.disabled = true;
+  button.textContent = '提交中…';
+  try {
+    const response = await fetch('/api/merge', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: state.lastUrl || '', height: item.height }),
+    });
+    const data = await response.json();
+    if (!data.success) throw new Error(data.message || '提交失败');
+    const taskId = data.data.id;
+    const sign = data.data.sign;
+    const expires = data.data.expires;
+
+    button.textContent = '合并中…';
+    for (let i = 0; i < 240; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      const statusResponse = await fetch(`/api/merge/status?id=${encodeURIComponent(taskId)}`);
+      const statusData = await statusResponse.json();
+      const task = statusData.data || {};
+      if (task.status === 'done') {
+        button.textContent = '已完成';
+        const fileUrl = `/api/merge/file?id=${encodeURIComponent(taskId)}&expires=${expires}&sign=${encodeURIComponent(sign)}&inline=true`;
+        el.playerQuality.textContent = '· ' + (item.quality || '') + '（已合并）';
+        el.playerError.hidden = true;
+        el.playerCard.hidden = false;
+        el.playerDownload.href = fileUrl;
+        el.player.src = fileUrl;
+        el.player.load();
+        el.playerCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        toast('高清合并完成，已载入播放器');
+        return;
+      }
+      if (task.status === 'failed') throw new Error(task.error || '合并失败');
+      if (task.status === 'running') button.textContent = `合并中 ${i * 2}s`;
+    }
+    throw new Error('合并超时，请稍后重试');
+  } catch (error) {
+    button.textContent = original;
+    toast(error.message || '合并失败');
+  } finally {
+    button.disabled = false;
+  }
 }
 
 function openPlayer(item, downloadUrl) {
@@ -330,7 +391,8 @@ function onPlayerError() {
     1: '播放被中止',
     2: '网络错误，检查服务是否可访问',
     3: '视频解码失败，该格式浏览器可能不支持',
-    4: '源地址不可用或已过期，请重新解析后再播放',
+    // code 4 常见于源站 403 或编码不被浏览器支持。下载能播就说明是编码问题。
+    4: '在线播放失败：源地址已失效，或该编码浏览器不支持。可点「下载」用本地播放器打开，或换一个画质重试',
   };
   el.playerError.textContent = messages[mediaError.code] || '播放失败，可尝试下载后用本地播放器打开';
   el.playerError.hidden = false;

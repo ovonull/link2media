@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -24,6 +25,7 @@ import (
 	"link2media/internal/config"
 	"link2media/internal/core"
 	"link2media/internal/download"
+	"link2media/internal/merge"
 	"link2media/internal/parser"
 	"link2media/internal/service"
 )
@@ -33,6 +35,7 @@ type Handler struct {
 	settings       config.Settings
 	parseClient    *http.Client
 	downloadClient *http.Client
+	merger         *merge.Manager
 	started        time.Time
 	requests       atomic.Int64
 	mux            http.Handler
@@ -86,12 +89,16 @@ func NewClients(settings config.Settings) (*http.Client, *http.Client, error) {
 func NewHandler(settings config.Settings, parseClient, downloadClient *http.Client) *Handler {
 	h := &Handler{
 		settings: settings, parseClient: parseClient, downloadClient: downloadClient,
+		merger:  merge.NewManager(settings),
 		started: time.Now(),
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/config", h.config)
 	mux.HandleFunc("POST /api/parse", h.parse)
 	mux.HandleFunc("GET /api/download", h.download)
+	mux.HandleFunc("POST /api/merge", h.startMerge)
+	mux.HandleFunc("GET /api/merge/status", h.mergeStatus)
+	mux.HandleFunc("GET /api/merge/file", h.mergeFile)
 	mux.HandleFunc("POST /api/admin/login", h.login)
 	mux.HandleFunc("POST /api/admin/logout", h.logout)
 	mux.HandleFunc("GET /api/admin/config", h.withAuth(h.adminConfig))
@@ -204,6 +211,7 @@ func (h *Handler) config(w http.ResponseWriter, r *http.Request) {
 				"max_height":        settings.MaxHeight,
 			},
 			"download_enabled": settings.DownloadEnabled,
+			"merge_enabled":    h.merger != nil && ffmpegAvailable(),
 			"proxy_configured": settings.Proxy != "",
 			"admin_enabled":    strings.TrimSpace(settings.AdminPassword) != "",
 		},
@@ -330,6 +338,7 @@ func (h *Handler) saveAdminConfig(w http.ResponseWriter, r *http.Request) {
 		h.settings = next
 		h.parseClient = parseClient
 		h.downloadClient = downloadClient
+		h.merger.UpdateSettings(next)
 	}
 	h.mu.Unlock()
 	if err != nil {
@@ -368,4 +377,11 @@ func durationText(seconds int) string {
 		return fmt.Sprintf("%d 分钟", seconds/60)
 	}
 	return fmt.Sprintf("%d 秒", seconds)
+}
+
+// ffmpegAvailable reports whether ffmpeg is on PATH. yt-dlp needs it to
+// merge the separate YouTube video/audio tracks.
+func ffmpegAvailable() bool {
+	_, err := exec.LookPath("ffmpeg")
+	return err == nil
 }
