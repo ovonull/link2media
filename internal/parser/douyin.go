@@ -37,11 +37,12 @@ func (p *DouyinParser) Hosts() []string {
 	return []string{"douyin.com", "iesdouyin.com", "v.douyin.com"}
 }
 
-func douyinHeaders() map[string]string {
+func douyinHeaders(settings config.Settings) map[string]string {
 	return map[string]string{
 		"User-Agent": douyinUA,
 		"Referer":    "https://www.douyin.com/",
 		"Accept":     "*/*",
+		"Cookie":     settings.DouyinCookie,
 	}
 }
 
@@ -51,7 +52,7 @@ func (p *DouyinParser) Parse(ctx context.Context, rawURL string, client *http.Cl
 		numericID = match[1]
 	} else {
 		// 短链：跟随 302 从落点提取视频编号。
-		_, _, finalURL, err := fetchBytes(ctx, client, rawURL, douyinHeaders())
+		_, _, finalURL, err := fetchBytes(ctx, client, rawURL, douyinHeaders(settings))
 		if err != nil {
 			return nil, core.NewError("抖音短链展开失败", "检查网络后重试", "")
 		}
@@ -63,23 +64,33 @@ func (p *DouyinParser) Parse(ctx context.Context, rawURL string, client *http.Cl
 		return nil, core.NewError("没有从链接里识别到视频编号", "请复制抖音 App 分享链接或 www.douyin.com/video/ 开头的地址", "")
 	}
 
-	// SSR 分享页拿 video_id（uri）。用移动端 UA，带 Referer。
+	// 尝试多个页面拿 video_id（uri）。带后台 Cookie，登录态页面才有数据。
 	videoID := ""
-	data, _, _, err := fetchBytes(ctx, client, "https://www.iesdouyin.com/share/video/"+numericID+"/", douyinHeaders())
-	if err == nil {
+	pages := []string{
+		"https://www.douyin.com/video/" + numericID,
+		"https://www.iesdouyin.com/share/video/" + numericID + "/",
+	}
+	for _, page := range pages {
+		data, _, _, err := fetchBytes(ctx, client, page, douyinHeaders(settings))
+		if err != nil {
+			continue
+		}
 		html := string(data)
 		if match := douyinURIPattern.FindStringSubmatch(html); len(match) > 1 {
 			videoID = match[1]
-		} else if match := douyinURIFallback.FindStringSubmatch(html); len(match) > 1 {
+			break
+		}
+		if match := douyinURIFallback.FindStringSubmatch(html); len(match) > 1 {
 			videoID = match[1]
+			break
 		}
 	}
 	if videoID == "" {
-		return nil, core.NewError(
-			"抖音没有返回视频地址",
-			"公开视频也可能需要验证；请稍后重试，或在 App 里保存后上传文件",
-			"douyin_blocked",
-		)
+		hint := "公开视频也可能需要验证；请稍后重试，或在 App 里保存后上传文件"
+		if settings.DouyinCookie == "" {
+			hint = "请在后台「站点 Cookie → 抖音」填入浏览器复制的 Cookie 后重试"
+		}
+		return nil, core.NewError("抖音没有返回视频地址", hint, "douyin_blocked")
 	}
 
 	// v1/play 用 302 给 CDN 直链。不跟随重定向才能拿到 Location。
@@ -94,7 +105,7 @@ func (p *DouyinParser) Parse(ctx context.Context, rawURL string, client *http.Cl
 	if err != nil {
 		return nil, core.NewError("构造播放请求失败", "", "")
 	}
-	for key, value := range douyinHeaders() {
+	for key, value := range douyinHeaders(settings) {
 		req.Header.Set(key, value)
 	}
 	noRedirect := *client
