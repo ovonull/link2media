@@ -466,6 +466,20 @@
         <span>注入内容按原文执行，等效于直接修改页面源码。仅接受可信来源。</span>
       </div>
     </section>
+
+    <section class="panel" id="sec-merge">
+      <div class="panel-head">
+        <div><h2>合并视频</h2><p>服务端合成的 mp4 缓存；重启不丢，可手动清理释放磁盘</p></div>
+      </div>
+      <div class="fields">
+        <div class="field"><label>缓存文件</label><div id="mergeStatText">读取中…</div></div>
+      </div>
+      <div class="actions">
+        <button class="mini ghost" type="button" id="mergeRefresh">刷新</button>
+        <button class="mini danger" type="button" id="mergePurge">清理全部</button>
+      </div>
+      <div class="note">清理后正在播放的合并视频会失效，需要重新合并。配置 Cookie 不受影响。</div>
+    </section>
   </main>
 </div>
 
@@ -736,11 +750,19 @@ function esc(value) {
   return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+async function loadMergeStats() {
+  try {
+    const { payload } = await api('/api/admin/merge/stats');
+    if (!payload.success) return;
+    $('mergeStatText').textContent = payload.data.files + ' 个文件 · ' + payload.data.size_text;
+  } catch (e) { /* 面板保持"读取中"即可 */ }
+}
+
 /* ---------- 加载 ---------- */
 async function loadAll() {
   // 必须先渲染平台列表，再按配置勾选；并发跑会让勾选状态随机丢失。
   await loadPlatforms();
-  await Promise.all([loadConfig(), loadStatus()]);
+  await Promise.all([loadConfig(), loadStatus(), loadMergeStats()]);
   baseline = JSON.stringify(collect());
   syncDirty();
 }
@@ -875,6 +897,18 @@ $('saveBtn').addEventListener('click', save);
 $('saveBtn2').addEventListener('click', save);
 $('discardBtn').addEventListener('click', discard);
 $('logoutBtn').addEventListener('click', logout);
+$('mergeRefresh').addEventListener('click', async () => {
+  await loadMergeStats();
+  toast('已刷新', 'ok');
+});
+$('mergePurge').addEventListener('click', async () => {
+  if (!confirm('确定清理所有合并视频？正在播放的链接会失效。')) return;
+  try {
+    const { payload } = await api('/api/admin/merge/purge', { method: 'POST' });
+    toast(payload.message || '已清理', 'ok');
+    await loadMergeStats();
+  } catch (e) { toast('清理失败'); }
+});
 $('refreshBtn').addEventListener('click', async () => {
   await loadAll();
   toast('状态已刷新', 'ok');

@@ -108,3 +108,42 @@ func decodeJSON(r *http.Request, dst any, limit int64) error {
 	dec := json.NewDecoder(io.LimitReader(r.Body, limit))
 	return dec.Decode(dst)
 }
+
+// adminMergeStats reports disk usage of merged files.
+func (h *Handler) adminMergeStats(w http.ResponseWriter, r *http.Request) {
+	files, bytes := h.merger.Stats()
+	writeJSON(w, http.StatusOK, map[string]any{
+		"success": true,
+		"data": map[string]any{
+			"files": files, "bytes": bytes,
+			"size_text": humanBytes(bytes),
+		},
+	})
+}
+
+// adminMergePurge removes all merged files. Requires login.
+func (h *Handler) adminMergePurge(w http.ResponseWriter, r *http.Request) {
+	removed, err := h.merger.Purge()
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"success": false, "message": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"success": true, "message": "已清理 " + strconv.Itoa(removed) + " 个文件",
+	})
+}
+
+func humanBytes(n int64) string {
+	const unit = 1024
+	if n < unit {
+		return strconv.FormatInt(n, 10) + " B"
+	}
+	value := float64(n)
+	for _, name := range []string{"KB", "MB", "GB", "TB"} {
+		value /= unit
+		if value < unit {
+			return strconv.FormatFloat(value, 'f', 1, 64) + " " + name
+		}
+	}
+	return strconv.FormatFloat(value/unit, 'f', 1, 64) + " PB"
+}

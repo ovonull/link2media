@@ -104,6 +104,8 @@ func NewHandler(settings config.Settings, parseClient, downloadClient *http.Clie
 	mux.HandleFunc("GET /api/admin/config", h.withAuth(h.adminConfig))
 	mux.HandleFunc("POST /api/admin/config", h.withAuth(h.saveAdminConfig))
 	mux.HandleFunc("GET /api/admin/status", h.withAuth(h.adminStatus))
+	mux.HandleFunc("GET /api/admin/merge/stats", h.withAuth(h.adminMergeStats))
+	mux.HandleFunc("POST /api/admin/merge/purge", h.withAuth(h.adminMergePurge))
 	mux.HandleFunc("GET /admin", h.adminPage)
 	mux.Handle("GET /static/", http.StripPrefix("/static/", noCacheFiles(http.Dir(settings.WebDir))))
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {

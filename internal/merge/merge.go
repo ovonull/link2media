@@ -229,3 +229,42 @@ func (m *Manager) SortedTasks() []Task {
 	})
 	return result
 }
+
+// Stats reports merged file usage for the admin panel.
+func (m *Manager) Stats() (files int, bytes int64) {
+	entries, err := os.ReadDir(m.dataDir)
+	if err != nil {
+		return 0, 0
+	}
+	for _, entry := range entries {
+		info, err := entry.Info()
+		if err != nil || info.IsDir() {
+			continue
+		}
+		files++
+		bytes += info.Size()
+	}
+	return files, bytes
+}
+
+// Purge deletes all merged files and their task entries.
+// Running tasks are left alone: their output will be written after this call.
+func (m *Manager) Purge() (int, error) {
+	entries, err := os.ReadDir(m.dataDir)
+	if err != nil {
+		return 0, err
+	}
+	removed := 0
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		if err := os.Remove(filepath.Join(m.dataDir, entry.Name())); err == nil {
+			removed++
+		}
+	}
+	m.mu.Lock()
+	m.tasks = map[string]*Task{}
+	m.mu.Unlock()
+	return removed, nil
+}

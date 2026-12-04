@@ -78,3 +78,23 @@ func TestSelectorIncludesAudio(t *testing.T) {
 		t.Fatal("选择器必须包含音频轨")
 	}
 }
+
+func TestStatsAndPurge(t *testing.T) {
+	dir := t.TempDir()
+	m := NewManager(config.Settings{DataDir: dir, YtDlpBin: "yt-dlp"})
+	if err := os.WriteFile(filepath.Join(m.dataDir, "a.mp4"), make([]byte, 2048), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	files, bytes := m.Stats()
+	if files != 1 || bytes != 2048 {
+		t.Fatalf("统计不对：%d files, %d bytes", files, bytes)
+	}
+
+	removed, err := m.Purge()
+	if err != nil || removed != 1 {
+		t.Fatalf("清理失败：%d %v", removed, err)
+	}
+	if files, _ := m.Stats(); files != 0 {
+		t.Fatalf("清理后还有文件：%d", files)
+	}
+}
