@@ -119,12 +119,14 @@ func StreamMedia(w http.ResponseWriter, r *http.Request, client *http.Client, se
 	}
 
 	headers := HeadersFor(platform, settings)
-	// 抖音图片 CDN 要 www.douyin.com 作 Referer，视频用 iesdouyin 就行。
-	// 用错 Referer 会让图片返回 403。
-	if platform == "douyin" && strings.Contains(rawURL, "douyinpic.com") {
-		headers["Referer"] = "https://www.douyin.com/"
-	}
 	rangeHeader := r.Header.Get("Range")
+	// 抖音图片 CDN 的 Referer 要求不统一：有的要 www.douyin.com，
+	// 有的要 iesdouyin.com，有的不要。403 时逐个换着试。
+	isDouyinImage := platform == "douyin" && strings.Contains(rawURL, "douyinpic.com")
+	referers := []string{}
+	if isDouyinImage {
+		referers = []string{"https://www.douyin.com/", "https://www.iesdouyin.com/", ""}
+	}
 	target := rawURL
 	var upstream *http.Response
 	for hop := 0; hop <= maxRedirects; hop++ {
@@ -159,6 +161,35 @@ func StreamMedia(w http.ResponseWriter, r *http.Request, client *http.Client, se
 		return fmt.Errorf("源站跳转次数过多")
 	}
 	defer upstream.Body.Close()
+	// 抖音图片 403 时换 Referer 重试。同一个 resp 已 defer 关闭，重试用新请求。
+	if upstream.StatusCode == http.StatusForbidden && isDouyinImage {
+		for _, referer := range referers {
+			if referer == headers["Referer"] {
+				continue
+			}
+			retryHeaders := cloneHeaders(headers)
+			if referer == "" {
+				delete(retryHeaders, "Referer")
+			} else {
+				retryHeaders["Referer"] = referer
+			}
+			req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, target, nil)
+			if err != nil {
+				continue
+			}
+			req.Header = headersForRequest(retryHeaders, "")
+			resp, err := client.Do(req)
+			if err != nil {
+				continue
+			}
+			if resp.StatusCode < 400 {
+				_ = upstream.Body.Close()
+				upstream = resp
+				break
+			}
+			_ = resp.Body.Close()
+		}
+	}
 	if upstream.StatusCode >= 400 {
 		return fmt.Errorf("源站返回 %d，可能链接已过期或需要登录", upstream.StatusCode)
 	}
@@ -198,4 +229,12 @@ func disposition(filename string, inline bool) string {
 		mode = "inline"
 	}
 	return fmt.Sprintf(`%s; filename="%s"; filename*=UTF-8''%s`, mode, fallback, url.PathEscape(filename))
+}
+
+func cloneHeaders(src map[string]string) map[string]string {
+	dst := make(map[string]string, len(src))
+	for k, v := range src {
+		dst[k] = v
+	}
+	return dst
 }

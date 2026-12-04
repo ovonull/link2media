@@ -240,7 +240,7 @@ func (p *DouyinParser) parseNote(ctx context.Context, client *http.Client, noteI
 		"https://www.iesdouyin.com/share/note/" + noteID + "/",
 	}
 	title, description, author, cover := "", "", "", ""
-	seen := map[string]bool{}
+	seen := map[string]int{}
 	images := []core.MediaItem{}
 	for _, page := range pages {
 		data, _, _, err := fetchBytes(ctx, client, page, douyinHeaders(settings))
@@ -270,11 +270,18 @@ func (p *DouyinParser) parseNote(ctx context.Context, client *http.Client, noteI
 				url = url[:i]
 			}
 			// 同一张图在多节点(p3/p9)、多尺寸(~tplv)重复出现，按对象 ID 去重。
+			// 页面里同一对象会有多份签名 URL，保留 x-expires 最大（最新）的那份。
 			key := douyinImageKey(url)
-			if key == "" || seen[key] {
+			if key == "" {
 				continue
 			}
-			seen[key] = true
+			if index, ok := seen[key]; ok {
+				if imageExpires(url) > imageExpires(images[index].URL) {
+					images[index].URL = url
+				}
+				continue
+			}
+			seen[key] = len(images)
 			images = append(images, core.MediaItem{
 				URL: url, Kind: "image", Ext: "webp",
 				Quality: "原图", Note: "第 " + strconv.Itoa(len(images)+1) + " 张",
@@ -333,4 +340,18 @@ func douyinImageKey(rawURL string) string {
 		rawURL = rawURL[:i]
 	}
 	return rawURL
+}
+
+// imageExpires 取图片 URL 里的 x-expires 时间戳，没有则返回 0。
+func imageExpires(rawURL string) int64 {
+	if i := strings.Index(rawURL, "x-expires="); i >= 0 {
+		rest := rawURL[i+len("x-expires="):]
+		if j := strings.IndexAny(rest, "&"); j > 0 {
+			rest = rest[:j]
+		}
+		if value, err := strconv.ParseInt(rest, 10, 64); err == nil {
+			return value
+		}
+	}
+	return 0
 }

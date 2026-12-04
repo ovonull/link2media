@@ -146,3 +146,12 @@ func TestDouyinImageReferer(t *testing.T) {
 		t.Fatal("域名识别失败")
 	}
 }
+
+func TestCloneHeaders(t *testing.T) {
+	src := map[string]string{"Referer": "a", "Cookie": "b"}
+	dst := cloneHeaders(src)
+	dst["Referer"] = "changed"
+	if src["Referer"] != "a" {
+		t.Fatal("cloneHeaders 修改了原 map")
+	}
+}
