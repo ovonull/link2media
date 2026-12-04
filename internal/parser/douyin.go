@@ -28,7 +28,8 @@ var (
 	douyinOGDesc         = regexp.MustCompile(`(?i)<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)`)
 	douyinAuthor         = regexp.MustCompile(`"nickname":"([^"]{1,80})"`)
 	douyinDesc           = regexp.MustCompile(`"desc":"([^"]{1,500})"`)
-	douyinCover          = regexp.MustCompile(`"(?:origin_cover|cover)":\{"url_list":\["([^"]+)"`)
+	douyinCoverList      = regexp.MustCompile(`"(?:origin_cover|cover|thumbnail)":\{(?:"uri":"[^"]*",)?"url_list":\["([^"]+)"`)
+	douyinCoverDirect    = regexp.MustCompile(`"(?:origin_cover|cover|thumbnail)":"(https?:[^" ]+)"`)
 	douyinTitleTag       = regexp.MustCompile(`(?i)<title>([^<]{1,200})</title>`)
 )
 
@@ -110,7 +111,9 @@ func (p *DouyinParser) Parse(ctx context.Context, rawURL string, client *http.Cl
 			}
 		}
 		if cover == "" {
-			if match := douyinCover.FindStringSubmatch(html); len(match) > 1 {
+			if match := douyinCoverList.FindStringSubmatch(html); len(match) > 1 {
+				cover = strings.ReplaceAll(match[1], `\/`, `/`)
+			} else if match := douyinCoverDirect.FindStringSubmatch(html); len(match) > 1 {
 				cover = strings.ReplaceAll(match[1], `\/`, `/`)
 			}
 		}
