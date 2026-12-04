@@ -18,6 +18,27 @@
   --shadow: 0 24px 60px rgba(4, 8, 24, 0.55);
 }
 
+/* 浅色主题：后台切换后由 data-theme 属性启用。 */
+html[data-theme="light"] {
+  --bg: #f6f8fc;
+  --card: rgba(255, 255, 255, .92);
+  --card-strong: #fff;
+  --border: rgba(30, 41, 80, .12);
+  --text: #1b2340;
+  --text-sub: rgba(27, 35, 64, .72);
+  --text-dim: rgba(27, 35, 64, .48);
+  --primary: #3b6ef5;
+  --primary-strong: #2b5ce0;
+  --accent: #e05fb0;
+  --shadow: 0 24px 60px rgba(30, 41, 80, .12);
+}
+
+html[data-theme="light"] body {
+  background: linear-gradient(160deg, #f6f8fc 0%, #eef2ff 100%);
+}
+
+html[data-theme="light"] .aura { opacity: .35; }
+
 * { box-sizing: border-box; }
 
 /* hidden 属性必须优先于各处的 display 设置，否则空卡片会在首屏漏出来。 */

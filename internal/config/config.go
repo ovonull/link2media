@@ -42,6 +42,7 @@ type Settings struct {
 	HeadCode           string
 	BodyCode           string
 	MergeAutoClean     bool
+	Theme              string
 }
 
 var defaultPlatforms = []string{
@@ -55,7 +56,7 @@ var editableKeys = []string{
 	"PLATFORMS", "BILIBILI_COOKIE", "DOUYIN_COOKIE", "XHS_COOKIE",
 	"WEIBO_COOKIE", "ZHIHU_COOKIE", "INSECURE_TLS", "TRUST_SYSTEM_PROXY",
 	"HEAD_CODE", "BODY_CODE", "YOUTUBE_COOKIE", "YOUTUBE_COOKIES_FILE",
-	"MERGE_AUTO_CLEAN",
+	"MERGE_AUTO_CLEAN", "THEME",
 }
 
 func Load() Settings {
@@ -135,6 +136,7 @@ func Load() Settings {
 		HeadCode:           get("HEAD_CODE", ""),
 		BodyCode:           get("BODY_CODE", ""),
 		MergeAutoClean:     getBool("MERGE_AUTO_CLEAN", true),
+		Theme:              normalizeTheme(get("THEME", "dark")),
 	}
 }
 
@@ -225,6 +227,7 @@ func (s Settings) EditableValues() map[string]string {
 		"HEAD_CODE":            s.HeadCode,
 		"BODY_CODE":            s.BodyCode,
 		"MERGE_AUTO_CLEAN":     boolText(s.MergeAutoClean),
+		"THEME":                s.Theme,
 	}
 	return values
 }
@@ -301,6 +304,9 @@ func (s Settings) ApplyEditable(values map[string]string, clearCookies map[strin
 	result.InsecureTLS = parseBool(value("INSECURE_TLS"), s.InsecureTLS)
 	result.TrustSysProxy = parseBool(value("TRUST_SYSTEM_PROXY"), s.TrustSysProxy)
 	result.MergeAutoClean = parseBool(value("MERGE_AUTO_CLEAN"), s.MergeAutoClean)
+	if raw, ok := values["THEME"]; ok && raw != "" {
+		result.Theme = normalizeTheme(raw)
+	}
 	if raw, ok := values["YOUTUBE_COOKIES_FILE"]; ok && raw != "" {
 		result.YouTubeCookiesFile = strings.TrimSpace(raw)
 	}
@@ -382,4 +388,14 @@ func defaultYtDlpBin() string {
 		return path
 	}
 	return "yt-dlp"
+}
+
+// normalizeTheme 只接受三种取值，其它一律回落到 dark。
+func normalizeTheme(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "auto", "light":
+		return strings.ToLower(strings.TrimSpace(raw))
+	default:
+		return "dark"
+	}
 }

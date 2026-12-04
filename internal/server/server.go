@@ -216,6 +216,7 @@ func (h *Handler) config(w http.ResponseWriter, r *http.Request) {
 			"merge_enabled":    h.merger != nil && ffmpegAvailable(),
 			"proxy_configured": settings.Proxy != "",
 			"admin_enabled":    strings.TrimSpace(settings.AdminPassword) != "",
+			"theme":            settings.Theme,
 		},
 	})
 }

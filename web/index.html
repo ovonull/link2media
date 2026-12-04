@@ -4,7 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>视频解析 · 一键去水印下载</title>
-  <link rel="stylesheet" href="/static/style.css?v=24" />
+  <script>
+    // 先用本地缓存定主题，避免闪白。服务端配置随后覆盖。
+    (function () {
+      var mode = 'dark';
+      try { mode = localStorage.getItem('l2m-theme') || 'dark'; } catch (e) {}
+      var dark = mode === 'dark' || (mode === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    })();
+  </script>
+  <link rel="stylesheet" href="/static/style.css?v=25" />
 </head>
 <body>
   <div class="aura aura-1"></div>

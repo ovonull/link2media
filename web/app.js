@@ -106,6 +106,7 @@ async function loadConfig() {
     const response = await fetch('/api/config');
     const payload = await response.json();
     state.config = payload.data;
+    applyServerTheme(payload.data.theme);
     renderChips();
     renderLimits();
   } catch (error) {
@@ -457,4 +458,12 @@ function escapeHtml(value) {
 
 function escapeAttr(value) {
   return escapeHtml(value).replace(/'/g, '&#39;');
+}
+
+// 服务端主题优先。缓存下来供下次首屏使用，避免闪烁。
+function applyServerTheme(mode) {
+  if (mode !== 'auto' && mode !== 'light' && mode !== 'dark') return;
+  try { localStorage.setItem('l2m-theme', mode); } catch (_) {}
+  const dark = mode === 'dark' || (mode === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
 }

@@ -581,6 +581,7 @@ function collect() {
     .filter(box => box.checked).map(box => box.dataset.platform).sort().join(',');
   COOKIES.forEach(([key]) => { out[key] = $(key).value; });
   COOKIES.forEach(([key]) => { out['clear_' + key] = pendingClear.has(key) ? '1' : '0'; });
+  out.THEME = themeMode;
   out.HEAD_CODE = $('HEAD_CODE').value;
   out.BODY_CODE = $('BODY_CODE').value;
   return out;
@@ -779,6 +780,7 @@ async function loadConfig() {
   const { payload } = await api('/api/admin/config');
   const values = payload.data.values || {};
   const flags = payload.data.flags || {};
+  if (values.THEME) applyTheme(values.THEME);
 
   NUMBER_FIELDS.forEach(key => { $(key).value = values[key] ?? ''; });
   BOOL_FIELDS.forEach(key => {
@@ -934,7 +936,12 @@ document.addEventListener('change', event => {
   if (event.target.matches('input, textarea')) syncDirty();
 });
 document.querySelectorAll('[data-theme-mode]').forEach(btn => {
-  btn.addEventListener('click', () => applyTheme(btn.dataset.themeMode));
+  btn.addEventListener('click', () => {
+    applyTheme(btn.dataset.themeMode);
+    // 主题立即存到服务端，前台和下次打开都跟着变。
+    syncDirty();
+    save();
+  });
 });
 const colorScheme = matchMedia('(prefers-color-scheme: dark)');
 if (colorScheme.addEventListener) {

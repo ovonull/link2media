@@ -113,3 +113,29 @@ func TestMergeAutoCleanToggle(t *testing.T) {
 		t.Fatal("开启自动清理未生效")
 	}
 }
+
+func TestThemeConfig(t *testing.T) {
+	s := Settings{Theme: "dark"}
+	next := s.ApplyEditable(map[string]string{"THEME": "light"}, map[string]bool{})
+	if next.Theme != "light" {
+		t.Fatalf("主题切换未生效：%s", next.Theme)
+	}
+	if next.EditableValues()["THEME"] != "light" {
+		t.Fatal("后台应能看到主题配置")
+	}
+	// 非法值回落到 dark。
+	bad := s.ApplyEditable(map[string]string{"THEME": "pink"}, map[string]bool{})
+	if bad.Theme != "dark" {
+		t.Fatalf("非法主题应回落 dark：%s", bad.Theme)
+	}
+}
+
+func TestNormalizeTheme(t *testing.T) {
+	for raw, want := range map[string]string{
+		"auto": "auto", "LIGHT": "light", " dark ": "dark", "": "dark", "x": "dark",
+	} {
+		if got := normalizeTheme(raw); got != want {
+			t.Fatalf("normalizeTheme(%q) = %q, want %q", raw, got, want)
+		}
+	}
+}
